@@ -39,6 +39,7 @@ function passosDaParte2(p) {
   return [
     { t: 'abertura' }, { t: 'rever' },
     ...p.frases.flatMap((f) => [{ t: 'palavra', f }, ...(f.exemplo ? [{ t: 'exemplo', f }] : [])]),
+    ...(p.notas || []).map((x) => ({ t: 'nota', x })),
     ...(p.troca ? [{ t: 'troca' }] : []),
     { t: 'pratica', peso: p.exercicios.length },
     ...(p.erroComum ? [{ t: 'erro-comum' }] : []),
@@ -60,25 +61,28 @@ function proximoTipo(fila) {
 }
 function montarPassosDaAula(aula) {
   if (aula.base) return passosDaParte2(aula);
-  const t = aula.tom, papeis = aula.papeis;
+  // novo: em que formato de andamento o passo apareceu. É assim que quem parou no meio volta ao mesmo ponto.
+  const t = aula.tom, papeis = aula.papeis, dNovo = aula.novas === 'dialogo' ? 4 : 0, aNova = aula.novas === 'apresentacao' ? 4 : 0, bNova = aula.n === 1 ? 3 : 4;
   return [
     { t: 'abertura' },
-    ...(aula.boca ? [{ t: 'boca' }, { t: 'boca-palavra' }] : []),
+    ...(papeis ? [{ t: 'dificeis', novo: 4, peso: 3 }] : []),
+    ...(aula.boca ? [{ t: 'boca', novo: bNova }, { t: 'boca-palavra', novo: bNova }] : []),
     ...(aula.ouvirVezes ? [{ t: 'escutar' }] : []),
     ...(aula.erro ? [{ t: 'erro' }] : []),
-    ...(papeis ? [{ t: 'dialogo' }] : []),
+    ...(papeis ? [{ t: 'dialogo', novo: dNovo }] : []),
     ...aula.frases.flatMap((f) => (f.numero ? [{ t: 'numero', f }] : [{ t: 'ouvir', f }, { t: 'entender', f }, { t: 'falar', f }])),
     ...(aula.notas || []).map((x) => ({ t: 'nota', x })),
     { t: 'pratica', peso: aula.exercicios.length },
     ...(aula.serie ? [{ t: 'serie' }] : []),
-    ...(papeis || []).map((nivel) => ({ t: 'papel', nivel, peso: aula.dialogo.length })),
-    ...(aula.rodadas || []).map((x) => ({ t: 'rodada', x, peso: 2 })),
+    ...(papeis || []).map((nivel) => ({ t: 'papel', nivel, novo: dNovo, peso: aula.dialogo.length })),
+    ...(aula.rodadas || []).map((x) => ({ t: 'rodada', x, novo: aNova, peso: 2 })),
     ...(t.quatro ? [{ t: 'quatro' }] : []),
     ...t.mostrar.map((p) => ({ t: 'mostrar', p })),
     ...(t.naAula ? [{ t: 'na-aula' }] : []),
     { t: 'treino', peso: t.perguntas },
     ...(aula.dialogo && !papeis ? [{ t: 'dialogo' }, { t: 'papel', nivel: 0, peso: aula.dialogo.length }] : []),
     ...(aula.n > 1 ? [{ t: 'revisao', peso: 3 }] : []),
+    ...(papeis ? [{ t: 'cenas', novo: 4 }] : []),
     { t: 'fim' },
   ];
 }
@@ -100,13 +104,15 @@ function abrirAula(k, doComeco) {
   liberarSom();
   A = { aula, passos: montarPassosDaAula(aula), i: 0, fila: aula.exercicios.map((_, i) => i), certas: 0, erradas: [], tom: tom ? sequenciaDeTons(tom) : [], tomI: 0, linha: 0, rev: null, q: null };
   if (salvo) {
-    const boca = !salvo.f && aula.boca && salvo.i > 0 ? 2 : 0, pratica = A.passos.findIndex((p) => p.t === 'pratica'); // parou antes de existir "A boca"
-    A.i = Math.min(salvo.i + boca, A.passos.length - 2);
+    // Andamento de uma versão mais velha: acha o mesmo passo no meio dos novos e põe na fila os exercícios que faltam
+    const antigos = A.passos.filter((p) => (p.novo || 0) <= salvo.f), pratica = A.passos.findIndex((p) => p.t === 'pratica'), total = aula.exercicios.length;
+    const tinha = aula.base || salvo.f >= (aula.n === 1 ? 3 : 4) ? total : 8, cresceu = total > tinha;
+    A.i = A.passos.indexOf(antigos[Math.min(salvo.i, antigos.length - 2)]);
     const boa = salvo.fila?.filter((x) => aula.exercicios[x]);
     if (boa) A.fila = boa;
-    if (boca && A.i <= pratica) A.fila = [...(A.i < pratica ? aula.exercicios.map((_, i) => i).slice(0, 8) : A.fila), ...aula.exercicios.map((_, i) => i).slice(8)];
+    if (cresceu && A.i <= pratica) A.fila = [...A.fila.filter((x) => x < tinha), ...aula.exercicios.map((_, i) => i).slice(tinha)];
     if (tom && salvo.tom?.length === tom.perguntas && salvo.tom.every((x) => tom.pares[x >> 1])) { A.tom = salvo.tom; A.tomI = Math.min(salvo.tomI, A.tom.length - 1); }
-    A.erradas = salvo.erradas; A.certas = Math.min(boca && A.i > pratica ? Math.round((salvo.certas * aula.exercicios.length) / 8) : salvo.certas, aula.exercicios.length); A.linha = Math.min(salvo.linha, aula.dialogo?.length || 0); A.rev = salvo.rev;
+    A.erradas = salvo.erradas; A.certas = Math.min(cresceu && A.i > pratica ? Math.round((salvo.certas * total) / tinha) : salvo.certas, total); A.linha = Math.min(salvo.linha, aula.dialogo?.length || 0); A.rev = salvo.rev;
   }
   A.de = fracao();
   if (history.state?.aula !== n) history.pushState({ aula: n }, '');
@@ -115,7 +121,7 @@ function abrirAula(k, doComeco) {
 }
 function guardarAndamento() {
   if (A.sessao) return;
-  D.andamento[A.aula.k] = { f: 3, i: A.i, fila: A.fila, certas: A.certas, erradas: A.erradas, tom: A.tom, tomI: A.tomI, linha: A.linha, rev: A.rev };
+  D.andamento[A.aula.k] = { f: 4, i: A.i, fila: A.fila, certas: A.certas, erradas: A.erradas, tom: A.tom, tomI: A.tomI, linha: A.linha, rev: A.rev };
   salvar();
 }
 function fecharAula() {
@@ -153,7 +159,7 @@ function avancar() {
   A.i++; A.q = null;
   const p = A.passos[A.i];
   if (p.t === 'papel' || p.t === 'shadow') A.linha = 0;
-  if (p.t === 'revisao') { A.rev = cardsDaRevisao(A.aula.n); if (!A.rev.length) return avancar(); }
+  if (p.t === 'revisao' || p.t === 'dificeis') { A.rev = p.t === 'dificeis' ? maisErrados(10) : cardsDaRevisao(A.aula.n); A.revErradas = null; if (!A.rev.length) return avancar(); }
   if (p.t === 'fim') return terminarAula();
   guardarAndamento();
   if (passouDaMetade()) return;
@@ -168,6 +174,11 @@ function tracar(el, dur) {
   void el.getBoundingClientRect(); // recomeça a animação
   el.style.setProperty('--dur', `${Math.max(0.25, dur * 0.9)}s`);
   el.classList.add('tracando');
+}
+// Todas as curvas de um lugar, uma depois da outra
+function tracarEm(el, dur) {
+  const cs = el ? [...el.querySelectorAll('.curva')] : [];
+  cs.forEach((c, i) => { c.style.setProperty('--espera', `${(dur / cs.length) * i}s`); tracar(c, dur / cs.length); });
 }
 async function tocarBotao(b, tocar) { // marca o botão enquanto o som dele toca
   const p = tocar();
@@ -208,7 +219,7 @@ const TELA_PASSO = {
     ouvirFrase(f.id, false, $('.dois-sons .btn'));
   },
   nota({ x }) {
-    tela(`<div class="mostra">${x.mostra.map((id) => { const f = frase(id); return `<button class="exemplo" data-a="frase" data-f="${id}"><span class="hanzi-grande" lang="zh-CN">${f.h}</span>${palavraCom(f.w[0])}${ICO.som}</button>`; }).join('')}</div><div class="sacada"><h2>${x.titulo}</h2><p>${x.texto}</p></div>`, botao('Continuar', 'avancar', 'forte'), 'centro');
+    tela(`<div class="mostra">${x.mostra.map((id) => { const f = frase(id); return `<button class="exemplo" data-a="frase" data-f="${id}"><span class="hanzi-grande ${f.h.length > 1 ? 'curto' : ''}" lang="zh-CN">${f.h}</span><span class="lado-a">${f.w.map((y) => palavraCom(y)).join('')}</span>${ICO.som}</button>`; }).join('')}</div><div class="sacada"><h2>${x.titulo}</h2><p>${x.texto}</p></div>`, botao('Continuar', 'avancar', 'forte'), 'centro');
   },
   erro() {
     const { texto, certo, errado } = A.aula.erro, linha = (id, cls) => { const f = frase(id); return `<button class="parte ${cls}" data-a="frase" data-f="${id}"><span class="igual"><b>${colorido(f)}</b><br>${f.pt}</span>${ICO.som}</button>`; };
@@ -233,8 +244,8 @@ const TELA_PASSO = {
     mostrarQuatro();
   },
   mostrar({ p }) {
-    const [txt, t] = p.sil[0];
-    tela(`<div class="quadro t${t}">${curva(t)}</div><p class="pinyin enorme so"><b class="t${t}">${txt}</b></p><p class="texto">${TONS[t].texto}</p><div class="pontos" aria-hidden="true"><i></i><i></i><i></i></div>`,
+    const duas = p.sil.length > 1;
+    tela(`<div class="quadro ${duas ? 'duplo' : ''}">${p.sil.map(([, t]) => `<div class="t${t}">${curva(t)}</div>`).join('')}</div><p class="pinyin ${duas ? 'grande' : 'enorme'} so"><b>${colorirPalavra(p)}</b></p><p class="texto">${duas ? `${maiuscula(p.sil.map(([, t]) => TONS[t].faz).join(', depois '))}.` : TONS[p.sil[0][1]].texto}</p><div class="pontos" aria-hidden="true"><i></i><i></i><i></i></div>`,
       `${botao(`${ICO.som}Ouvir de novo`, 'mostrar-tom', 'claro')}${botao('Continuar', 'avancar', 'forte')}`, 'centro');
     mostrarTom();
   },
@@ -246,7 +257,7 @@ const TELA_PASSO = {
     const { pares, soDesenho, rotulos } = A.aula.tom, c = A.tom[A.tomI], par = pares[c >> 1];
     A.q = { par, certa: c & 1, respondida: false };
     tela(`<h1 class="media">Qual tu ouviu?</h1>${botaoSom('ouvir-tom', 'Ouvir de novo', 'grande')}<p class="veredito" role="status"></p>
-      <div class="tons">${par.map((p, k) => { const [txt, t] = p.sil[0]; return `<button class="tom t${t}" data-a="tom" data-k="${k}">${curva(t)}${soDesenho ? '' : `<b>${txt}</b>`}<span>${rotulos ? rotulos[k] : TONS[t].faz}</span></button>`; }).join('')}</div>${botao(`${ICO.som}Ouvir os dois lado a lado`, 'ouvir-dois', 'claro ouvir-dois')}`, '', 'centro treino');
+      <div class="tons">${par.map((p, k) => { const [txt, t] = p.sil[0]; return p.sil.length > 1 ? `<button class="tom" data-a="tom" data-k="${k}"><i class="par">${p.sil.map(([, x]) => `<i class="t${x}">${curva(x)}</i>`).join('')}</i><span>${p.sil.map(([, x]) => TONS[x].faz).join(', ')}</span></button>` : `<button class="tom t${t}" data-a="tom" data-k="${k}">${curva(t)}${soDesenho ? '' : `<b>${txt}</b>`}<span>${rotulos ? rotulos[k] : TONS[t].faz}</span></button>`; }).join('')}</div>${botao(`${ICO.som}Ouvir os dois lado a lado`, 'ouvir-dois', 'claro ouvir-dois')}`, '', 'centro treino');
     ouvirTomDaVez();
   },
   dialogo() {
@@ -262,7 +273,7 @@ const TELA_PASSO = {
   },
   rodada({ x }) {
     const l = A.aula.apresentacao, nivel = x.nivel;
-    A.q = { blob: null };
+    A.q = { blob: null, antes: vozesGuardadas.find((v) => v.id !== `${A.aula.n}|${iso()}`) };
     const linhas = nivel === 3 ? `<div class="mic">${ICO.mic}</div>` : `<div class="roteiro">${l.map((y) => `<button class="fala-linha" data-a="frase" data-f="${y.id}">${nivel < 2 ? `<b>${colorido(y)}</b>` : `<b>${y.pt}</b>`}${nivel === 0 ? `<span>${y.pt}</span>` : ''}</button>`).join('')}</div>`;
     tela(`<h1 class="media">${['Fala tudo em voz alta', 'Lendo o pinyin', 'Vendo só o português', 'Sem nada'][nivel]}</h1>${linhas}<p class="tempo" role="timer"></p>`, '', nivel === 3 ? 'centro' : '');
     peDaRodada();
@@ -271,7 +282,7 @@ const TELA_PASSO = {
     if (!A.rev?.length) return avancar();
     const f = frase(A.rev[0]);
     A.q = { f };
-    tela(`<h1 class="media">Revisão</h1><button class="card" data-a="virar" aria-live="polite"><span class="frente"><b>${f.pt}</b></span><span class="verso">${pinyin(f)}<span class="traducao">${f.pt}</span><span class="hanzi" lang="zh-CN">${f.h}</span></span></button>`, botao('Virar', 'virar', 'forte'), 'revisao');
+    tela(`<h1 class="media">${A.passos[A.i].t === 'dificeis' ? 'Os que mais erro' : 'Revisão'}</h1><button class="card" data-a="virar" aria-live="polite"><span class="frente"><b>${f.pt}</b></span><span class="verso">${pinyin(f)}<span class="traducao">${f.pt}</span><span class="hanzi" lang="zh-CN">${f.h}</span></span></button>`, botao('Virar', 'virar', 'forte'), 'revisao');
   },
 };
 
@@ -312,6 +323,10 @@ const TELA_EX = {
   situacao(x) {
     tela(`<h1 class="media">${x.texto}<br>O que tu diz?</h1>${opcoes(baguncar(x.op).map((id) => `<button class="opcao de-fala" data-a="opcao" data-v="${id}" data-toca="1"><span>${colorido(frase(id))}</span></button>`).join(''))}`, conferirBtn(), 'exercicio de-situacao');
   },
+  preco(x) {
+    tela(`<h1 class="media">Quanto custa?</h1><div class="caixa">${botaoSom('ouvir-preco', 'Ouvir de novo', '')}<p class="visor" aria-live="polite">&nbsp;</p></div><div class="teclado">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'x', 0].map((n) => `<button class="tecla" data-a="tecla" data-v="${n}" ${n === 'x' ? 'aria-label="Apagar"' : ''}>${n === 'x' ? ICO.volta : n}</button>`).join('')}</div>`, conferirBtn(), 'exercicio de-preco');
+    ouvirFrase(x.f, false, $('.caixa .som'));
+  },
   ordem(x) {
     tela(`<h1 class="media">Põe na ordem</h1>${opcoes(baguncar(x.lista).map((id) => { const f = frase(id); return `<button class="opcao de-ordem" data-a="ordenar" data-v="${id}"><span class="vez-n"></span><span><b>${colorido(f)}</b><small>${f.pt}</small></span></button>`; }).join(''))}`, conferirBtn(), 'exercicio');
   },
@@ -344,6 +359,7 @@ const significa = (k, txt) => (k === 'ma0' ? `${maiuscula(txt)} ${GLOSSARIO[k]}.
 function diferenca(q) {
   const x = q.x, certa = x.f && frase(x.f);
   if (x.t === 'som') return x.dica;
+  if (x.t === 'preco') return certa.pt;
   if (x.t === 'falta') {
     const c = palavra(x.certa), o = palavra(x.op.find((p) => palavra(p).k === q.sel));
     return GLOSSARIO[c.k] && GLOSSARIO[o.k] ? `${significa(o.k, semPonto(o))} ${significa(c.k, semPonto(c))}` : `Aqui vai ${semPonto(c)}.`;
@@ -364,7 +380,7 @@ async function conferirResposta() {
   q.respondida = true;
   const certa = x.f && frase(x.f), resposta = x.t === 'falta' ? palavra(x.certa).k : x.t === 'som' ? palavra(x.p).k : x.f;
   ultimosTipos.push(x.t);
-  const acertou = x.t === 'montar' ? q.montada.map((i) => q.op[i].k).join() === q.certas.map((p) => p.k).join() : x.t === 'ordem' ? q.montada.join() === x.lista.join() : q.sel === resposta;
+  const acertou = x.t === 'montar' ? q.montada.map((i) => q.op[i].k).join() === q.certas.map((p) => p.k).join() : x.t === 'ordem' ? q.montada.join() === x.lista.join() : x.t === 'preco' ? +q.sel === x.valor : q.sel === resposta;
   for (const o of document.querySelectorAll('.opcao')) {
     if (x.t === 'ordem') { o.classList.add(x.lista.indexOf(o.dataset.v) === q.montada.indexOf(o.dataset.v) ? 'certa' : 'outra'); continue; }
     if (o.dataset.v === resposta) o.classList.add('certa'); else if (o.dataset.v === q.sel) o.classList.add('outra');
@@ -393,7 +409,7 @@ async function mostrarTom() { // 3 vezes, com o desenho traçado junto
   const som = gravacoesDe([A.passos[A.i].p]), pts = document.querySelectorAll('.pontos i');
   pts.forEach((i) => i.classList.remove('feito'));
   for (let k = 0; k < 3; k++) {
-    if (!(await tocarGravacao(som, { aoTocar: (d) => { tracar($('.quadro .curva'), d); pts[k]?.classList.add('feito'); } }))) return;
+    if (!(await tocarGravacao(som, { aoTocar: (d) => { tracarEm($('.quadro'), d); pts[k]?.classList.add('feito'); } }))) return;
     if (!(await espera(550))) return;
   }
 }
@@ -402,21 +418,21 @@ async function mostrarQuatro() { // os quatro lado a lado, 3 voltas
   pts.forEach((i) => i.classList.remove('feito'));
   for (let k = 0; k < 3; k++) {
     pts[k].classList.add('feito');
-    for (const b of bs) if (!(await tocarBotao(b, () => tocarGravacao(b.dataset.s, { aoTocar: (d) => tracar(b.querySelector('.curva'), d) }))) || !(await espera(350))) return;
+    for (const b of bs) if (!(await tocarBotao(b, () => tocarGravacao(b.dataset.s, { aoTocar: (d) => tracarEm(b, d) }))) || !(await espera(350))) return;
   }
 }
 const somDoPar = (k) => gravacoesDe([A.q.par[k]]);
 const ouvirTomDaVez = () => tocarBotao($('.som.grande'), () => tocarGravacao(somDoPar(A.q.certa)));
 async function escolherTom(k) {
   const q = A.q, bs = [...document.querySelectorAll('.tom')];
-  const tocarUm = (i) => tocarBotao(bs[i], () => tocarGravacao(somDoPar(i), { aoTocar: (d) => tracar(bs[i].querySelector('.curva'), d) }));
+  const tocarUm = (i) => tocarBotao(bs[i], () => tocarGravacao(somDoPar(i), { aoTocar: (d) => tracarEm(bs[i], d) }));
   if (q.respondida) return tocarUm(k); // depois de responder, cada botão toca o seu
   q.respondida = true;
-  const acertou = k === q.certa, ouve = (i) => TONS[q.par[i].sil[0][1]].ouve, semana = `${segundaDe(iso())}|${APARELHO}`;
+  const acertou = k === q.certa, duas = q.par[0].sil.length > 1, ouve = (i) => q.par[i].sil.map(([, t]) => TONS[t].ouve).join(' e depois '), semana = `${segundaDe(iso())}|${APARELHO}`;
   const o = (D.ouvido[semana] ??= [0, 0]); o[1]++; if (acertou) o[0]++;
   bs[q.certa].classList.add('certa'); if (!acertou) bs[k].classList.add('outra');
   const v = $('.veredito');
-  v.innerHTML = acertou ? 'Isso!' : `Esse ${ouve(q.certa)}, o outro ${ouve(1 - q.certa)}.`;
+  v.innerHTML = duas ? `${acertou ? 'Isso!' : 'É'} ${colorirPalavra(q.par[q.certa])}${acertou ? '' : `. ${maiuscula(ouve(q.certa))}.`}` : acertou ? 'Isso!' : `Esse ${ouve(q.certa)}, o outro ${ouve(1 - q.certa)}.`;
   v.classList.add('ver');
   if (acertou && A.certasTom !== undefined) A.certasTom++;
   A.tomI++;
@@ -515,7 +531,7 @@ function peDaRodada() {
     contar(); relogioTempo = setInterval(contar, 500);
     return pe_(botao('Parar', 'parar-gravacao', 'forte'), 'gravando');
   }
-  if (q.blob) return pe_(`<div class="lado">${botao(`${ICO.som}Ouvir`, 'ouvir-gravacao', 'claro')}${botao('Gravar de novo', 'gravar', 'claro')}</div>${botao('Continuar', 'avancar', 'forte')}`);
+  if (q.blob) return pe_(`${q.antes ? botao(`${ICO.som}Comparar com a de ${dataBR(q.antes.id.split('|')[1]).slice(0, 5)}`, 'comparar-voz', 'claro') : ''}<div class="lado">${botao(`${ICO.som}Ouvir`, 'ouvir-gravacao', 'claro')}${botao('Gravar de novo', 'gravar', 'claro')}</div>${botao('Continuar', 'avancar', 'forte')}`);
   pe_(`${botao('Falar sem gravar', 'avancar', 'claro')}${botao(`${ICO.mic}Gravar`, 'gravar', 'forte')}`);
 }
 async function gravar() {
@@ -551,7 +567,7 @@ function responderCard(sabia) {
   if (!jaErrou) anotarRevisao(id, sabia); // a segunda chance é só treino
   if (!sabia && !jaErrou) { (A.revErradas ??= new Set()).add(id); A.rev.push(id); }
   pararSom(); guardarAndamento();
-  if (A.rev.length) TELA_PASSO.revisao(); else avancar();
+  if (A.rev.length) mostrarPasso(); else avancar();
 }
 
 /* ---------- Fim ---------- */
@@ -576,8 +592,15 @@ function refazerPratica() {
   A.soPratica = true; // refez só a prática: ao acabar, vai direto para o fim
   mostrarPasso();
 }
-async function copiarParaClaude() {
-  try { await navigator.clipboard.writeText(TEXTO_CLAUDE); avisar('Texto copiado. Abre o Claude e cola lá.'); } catch (e) { abrirDialogo(`<h2>Copia este texto</h2><p class="copiar">${esc(TEXTO_CLAUDE)}</p><button class="btn forte" data-r="">Pronto</button>`); }
+// Conversa com o Claude: a cena da última aula e só o que ele já aprendeu
+function textoClaude(min) {
+  const a = AULAS.filter((x) => feita(x.k) && x.fim).at(-1), sei = itensLiberados().map(item).filter((f) => !f.meu).map((f) => `${f.h.replace(/[？。！]/g, '')} (${escrito(f).replace(/[.,!?]/g, '')})`);
+  return `Sou iniciante em mandarim. Converse comigo por voz durante uns ${min} minutos, com frases curtas e devagar.\nA cena, em que "tu" sou eu: ${a.cena}\nUse só o que eu já aprendi: ${[...new Set(sei)].join(', ')}.\nSe eu errar, repita minha frase do jeito certo e continue. No fim, me diga em português o que eu mais errei.`;
+}
+const conversarComClaude = () => abrirDialogo(`<h2>Conversa com o Claude</h2><p>${AULAS.filter((x) => feita(x.k) && x.fim).at(-1).cena.replace(/^./, (c) => c.toUpperCase())}</p><button class="btn forte" data-a="copiar-claude" data-v="10">Copiar para 10 min</button><button class="btn forte" data-a="copiar-claude" data-v="20">Copiar para 20 min</button><button class="btn claro" data-r="">Agora não</button>`);
+async function copiarParaClaude(min) {
+  const t = textoClaude(min);
+  try { await navigator.clipboard.writeText(t); $('#dialogo').close(); avisar('Texto copiado. Abre o Claude e cola lá.'); } catch (e) { $('#dialogo').close(); setTimeout(() => abrirDialogo(`<h2>Copia este texto</h2><p class="copiar">${esc(t)}</p><button class="btn forte" data-r="">Pronto</button>`), 50); }
 }
 
 const ACOES_AULA = {
@@ -607,7 +630,23 @@ const ACOES_AULA = {
   virar: virarCard,
   card: (d) => responderCard(d.v === '1'),
   'refazer-pratica': refazerPratica,
-  claude: copiarParaClaude,
+  claude: () => conversarComClaude(),
+  'copiar-claude': (d) => copiarParaClaude(d.v),
+  'ouvir-preco': (d, b) => ouvirFrase(A.q.x.f, false, b),
+  tecla: (d) => {
+    const q = A.q;
+    if (q.respondida) return;
+    q.sel = d.v === 'x' ? (q.sel || '').slice(0, -1) : `${q.sel || ''}${d.v}`.slice(0, 3);
+    $('.visor').textContent = q.sel || '\u00a0';
+    pe_(conferirBtn(!!q.sel));
+  },
+  'comparar-voz': async (d, b) => { // primeiro a gravação antiga, depois a de agora
+    const { antes, blob } = A.q, t = $('.tempo');
+    t.textContent = 'Antes';
+    if (!(await tocarBotao(b, () => tocarBlob(new Blob([antes.som], { type: antes.tipo })))) || !(await espera(300))) return;
+    t.textContent = 'Agora';
+    if (await tocarBotao(b, () => tocarBlob(blob))) t.textContent = '';
+  },
 };
 
 /* ============================================================
@@ -620,19 +659,43 @@ function abrirSessao(passos, extra) {
   document.body.classList.add('em-aula');
   mostrarPasso();
 }
+// Desenhos da boca. De perfil, virada para a esquerda: muda a língua (caminho), a ponta marcada e o ar.
+const LINGUAS = {
+  xj: ['M112 140q-4-14 10-24 34-52 82-50 62 4 80 66l2 74H170q-46-18-58-66z', 115, 134], // atrás dos dentes de baixo
+  sh: ['M150 176q-30-34-26-84 2-22 16-24 14 0 22 16 14 20 44 18 64-2 78 44l2 60H190q-26-6-40-30z', 139, 78], // para cima, sem encostar
+  s: ['M108 122q4-16 26-18 26-6 56-4 78 2 94 46l2 60H170q-50-20-62-84z', 114, 116], // atrás dos dentes, no meio
+  n: ['M108 84q6-12 22-4 20 16 66 18 74 4 88 48l2 60H180q-60-20-72-122z', 114, 84], // toca atrás dos dentes de cima
+  ng: ['M116 150q10-20 40-30 30-10 44-44 12-28 40-26 36 6 44 58l2 98H180q-50-10-64-56z', 236, 56], // o fundo sobe
+};
+const AR = '<path class="b-ar" d="M236 64Q160 34 122 92q-10 12-34 16H22m13-11-13 11 13 11"/>', AR_FORTE = '<path class="b-ar forte" d="M42 78 10 66M46 104H2M42 130 10 142"/>';
+const perfil = (l, ar = '') => { const [d, x, y] = LINGUAS[l]; return `<path class="b-pele" d="M78 14Q56 40 50 62q-4 12 12 14 14 2 26-6l6-12q14-14 58-18 92-6 120 44 14 26 12 60h42V14zM62 128q-16 2-14 16 2 10 16 12-4 22 14 38 10 10 34 12h214v-62h-36z"/><path class="b-lingua" d="${d}"/><path class="b-dente" d="M90 66h15l-3 28q-5 6-9 0zM92 154h16l-2-27q-6-6-11 0z"/>${ar}<circle class="b-ponta" cx="${x}" cy="${y}" r="15"/>`; };
+const desenhoBoca = (rotulo, dentro, h = 210) => `<svg class="cena boca" viewBox="0 0 340 ${h}" role="img" aria-label="${rotulo}">${dentro}</svg>`;
+const letraBoca = (x, y, t) => `<text class="b-letra" x="${x}" y="${y}">${t}</text>`;
+const lado = (l, x, escala, txt) => `<g transform="translate(${x} 8) scale(${escala})">${perfil(l)}</g>${letraBoca(x + 180 * escala, 8 + 210 * escala + 32, txt)}`;
+// Boca de frente: larga no "i", aberta no "a", redonda no "o", fechadinha no "u"
+const ABERTURA = { i: [37, 14], a: [36, 36], o: [28, 29], u: [18, 18], ü: [18, 18] };
+const deFrente = (letras) => letras.map((v, k) => { const x = (340 / letras.length) * (k + 0.5), [a, b] = ABERTURA[v]; return `<ellipse class="b-lingua" cx="${x}" cy="62" rx="${a}" ry="${b}"/><ellipse class="b-dentro" cx="${x}" cy="62" rx="${a - 10}" ry="${Math.max(4, b - 10)}"/>${letraBoca(x, 142, v)}${k ? `<path class="b-seta" d="m${x - 170 / letras.length - 5} 52 10 10-10 10"/>` : ''}`; }).join('');
+const labios = (x, ar) => `<g transform="translate(${x + 44} 34) scale(.36)">${perfil('s', '').replace(/<circle.*$/, '')}</g><path class="c-pele" d="M${x + 14} 62q7-7 12 0v64q-1 14-13 14T${x} 126V98q0-7 6-7 5 0 5 7V68q0-4 3-6z"/>${ar ? `<path class="b-ar forte" d="M${x + 58} 64 ${x + 36} 58M${x + 58} 76H${x + 34}M${x + 58} 88 ${x + 36} 94"/>` : ''}`;
 const BOCAS = {
-  // de perfil, boca para a esquerda: a ponta da língua encosta atrás dos dentes de baixo
-  xj: `<svg class="cena boca" viewBox="0 0 340 210" role="img" aria-label="Boca de perfil: a ponta da língua encosta atrás dos dentes de baixo"><path class="b-pele" d="M78 14Q56 40 50 62q-4 12 12 14 14 2 26-6l6-12q14-14 58-18 92-6 120 44 14 26 12 60h42V14zM62 128q-16 2-14 16 2 10 16 12-4 22 14 38 10 10 34 12h214v-62h-36z"/><path class="b-lingua" d="M112 140q-4-14 10-24 34-52 82-50 62 4 80 66l2 74H170q-46-18-58-66z"/><path class="b-dente" d="M90 66h15l-3 28q-5 6-9 0zM92 154h16l-2-27q-6-6-11 0z"/><path class="b-ar" d="M236 64Q160 34 122 92q-10 12-34 16H22m13-11-13 11 13 11"/><circle class="b-ponta" cx="115" cy="134" r="15"/></svg>`,
+  xj: desenhoBoca('Boca de perfil: a ponta da língua encosta atrás dos dentes de baixo', perfil('xj', AR)),
+  sh: desenhoBoca('Boca de perfil: a ponta da língua sobe para o céu da boca, sem encostar', perfil('sh')),
+  q: desenhoBoca('Boca de perfil: a língua fica como no J, e sai um sopro forte', perfil('xj', AR_FORTE)),
+  sopro: desenhoBoca('Duas bocas com a mão na frente: em uma não sai ar, na outra sai um sopro forte', labios(4, false) + labios(178, true), 150),
+  iau: desenhoBoca('A boca vai do i ao a e fecha no o, sem parar', deFrente(['i', 'a', 'o']), 156),
+  iou: desenhoBoca('A boca vai do i ao o e fecha no u, sem parar', deFrente(['i', 'o', 'u']), 156),
+  iu: desenhoBoca('A boca vai do i ao ü: só os lábios fecham', deFrente(['i', 'ü']), 156),
+  tres: desenhoBoca('Três bocas: no S a ponta da língua fica no meio, no SH sobe, no X fica embaixo', lado('s', -4, 0.32, 'S') + lado('sh', 112, 0.32, 'SH') + lado('xj', 228, 0.32, 'X'), 116),
+  nng: desenhoBoca('Duas bocas: no N a ponta da língua toca atrás dos dentes, no NG o fundo da língua sobe', lado('n', -6, 0.48, 'N') + lado('ng', 172, 0.48, 'NG'), 150),
 };
 Object.assign(TELA_PASSO, {
   boca() {
     const b = A.aula.boca;
-    tela(`${BOCAS[b.desenho]}<p class="rotulo">A boca</p><h1 class="media">${b.titulo}</h1><p class="texto">${b.texto}</p><div class="exemplos dois">${b.sons.map((p) => `<button class="exemplo" ${gravacaoDe(p)}>${palavraCom(p)}${ICO.som}</button>`).join('')}</div>`, botao('Continuar', 'avancar', 'forte'), 'abertura');
+    tela(`${BOCAS[b.desenho]}<p class="rotulo">A boca</p><h1 class="media">${b.titulo}</h1><p class="texto">${b.texto}</p>${b.sons.length ? `<div class="exemplos dois n${b.sons.length}">${b.sons.map((p) => exemploSom(p)).join('')}</div>` : ''}`, botao('Continuar', 'avancar', 'forte'), 'abertura');
   },
   'boca-palavra'() {
-    const b = A.aula.boca;
-    tela(`<h1 class="media">Na palavra</h1><div class="exemplos dois juntos">${b.palavras.map((p) => `<button class="exemplo" ${gravacaoDe(p)}>${palavraCom(p)}${ICO.som}</button>`).join('')}</div>
-      <div class="compara"><h2>Parece com</h2><h2>Não é</h2>${b.compara.map((c) => `${[[c.e, c.eTxt], [c.nao, c.naoTxt]].map(([p, t], i) => `<button class="exemplo ${i ? 'nao' : ''}" ${gravacaoDe(p)}>${palavraCom(p)}<span>${t}</span>${ICO.som}</button>`).join('')}`).join('')}</div>`, botao('Continuar', 'avancar', 'forte'));
+    const b = A.aula.boca, [c1, c2] = b.cabecas || ['Parece com', 'Não é'], nao = b.cabecas ? '' : 'nao';
+    tela(`<h1 class="media">Na palavra</h1><div class="exemplos dois juntos n${b.palavras.length}">${b.palavras.map((p) => exemploSom(p)).join('')}</div>
+      ${b.trio ? `<div class="compara trio">${b.trio.map(([p, t]) => exemploSom(p, t)).join('')}</div>` : `<div class="compara"><h2>${c1}</h2><h2>${c2}</h2>${b.compara.map((c) => exemploSom(c.e, c.eTxt) + exemploSom(c.nao, c.naoTxt, nao)).join('')}</div>`}`, botao('Continuar', 'avancar', 'forte'));
   },
   rever() {
     tela(`<h1 class="media">Ouve e repete</h1><div class="roteiro">${A.aula.base.frases.map((f) => `<button class="fala-linha" data-a="frase" data-f="${f.id}"><b>${colorido(f)}</b><span>${f.pt}</span></button>`).join('')}</div>`, `${botao(`${ICO.som}Ouvir de novo`, 'rever', 'claro')}${botao('Continuar', 'avancar', 'forte')}`);
@@ -643,17 +706,17 @@ Object.assign(TELA_PASSO, {
     ouvirFrase(f.id, false, $('.dois-sons .btn'));
   },
   exemplo({ f }) {
-    tela(`<h1 class="media">${maiuscula(semPonto(f.w[0]) + (f.w[1] ? ` ${semPonto(f.w[1])}` : ''))}, na conversa</h1><div class="conversa"></div>`, `${botao(`${ICO.som}Ouvir de novo`, 'exemplo', 'claro')}${botao('Continuar', 'avancar', 'forte')}`);
+    tela(`<h1 class="media">${f.w.length < 3 ? `${maiuscula(f.w.map(semPonto).join(' '))}, na` : 'Na'} conversa</h1><div class="conversa"></div>`, `${botao(`${ICO.som}Ouvir de novo`, 'exemplo', 'claro')}${botao('Continuar', 'avancar', 'forte')}`);
     tocarLinhas(f.exemplo);
   },
   troca() {
-    const { pecas } = A.aula.troca;
+    const { pecas, frase: molde } = A.aula.troca, [antes, depois] = molde.split('___').map((s) => (s.trim() ? colorido({ w: lerPinyin(s.trim()) }) : ''));
     A.q = { ouvidas: new Set() };
-    tela(`<h1 class="media">Troca a peça</h1><p class="com-falta" lang="zh-Latn-pinyin"><span class="lacuna-palavra" id="lacuna">&nbsp;</span>, Lin!</p><p class="traducao troca-pt">&nbsp;</p><div class="pecas duas">${pecas.map((f) => `<button class="peca" data-a="trocar" data-f="${f.id}" aria-pressed="false">${palavraCom(f.w[0])}</button>`).join('')}</div>`, botao('Continuar', 'avancar', 'forte', 'disabled'), 'exercicio');
+    tela(`<h1 class="media">Troca a peça</h1><p class="com-falta" lang="zh-Latn-pinyin">${antes ? `${antes} ` : ''}<span class="lacuna-palavra" id="lacuna">&nbsp;</span>${/^,/.test(molde.split('___')[1]) ? '' : ' '}${depois}</p><p class="traducao troca-pt">&nbsp;</p><div class="pecas ${pecas.length === 4 ? 'duas' : ''}">${pecas.map((f) => `<button class="peca ${f.x.map(semPonto).join(' ').length > 7 ? 'comprida' : ''}" data-a="trocar" data-f="${f.id}" aria-pressed="false"><span class="lado-peca">${f.x.map((y) => palavraCom(y, true)).join('')}</span></button>`).join('')}</div>`, botao('Continuar', 'avancar', 'forte', 'disabled'), 'exercicio');
   },
   'erro-comum'() {
     const e = A.aula.erroComum, grupo = (t, l, cls) => `<div class="grupo-erro ${cls}"><h2>${t}</h2><div class="conversa curta">${l.map((x) => balao(x)).join('')}</div></div>`;
-    tela(`<h1 class="media">Erro comum</h1><p class="texto">${maiuscula(e.texto)}</p>${grupo('Errado', e.errado, 'ruim')}${grupo('Certo', e.certo, 'boa')}`, botao('Continuar', 'avancar', 'forte'));
+    tela(`<h1 class="media">Erro comum</h1><p class="texto">${maiuscula(e.texto)}</p>${e.errado ? grupo('Errado', e.errado, 'ruim') : ''}${grupo('Certo', e.certo, 'boa')}`, botao('Continuar', 'avancar', 'forte'));
   },
   shadow({ linhas }) {
     A.linha = Math.min(A.linha, linhas.length - 1);
@@ -663,12 +726,19 @@ Object.assign(TELA_PASSO, {
     peDoShadow();
     ouvirFrase(f.id, false, $('.dois-sons .btn'));
   },
+  dificeis() { TELA_PASSO.revisao(); },
+  cenas() {
+    tela(`<h1 class="media">O que tu já sabe falar</h1><div class="cenas">${listaDeCenas()}</div>`, botao('Continuar', 'avancar', 'forte'));
+  },
   'fim-sessao'() {
     A.aoFim?.(); salvar(); fecharDia();
     tela(`<div class="selo">${ICO.ok}</div><h1>${A.titulo}</h1>${A.certasTom !== undefined ? `<p class="texto"><b>${A.certasTom} de ${A.tom.length}</b> de primeira</p>` : ''}${A.sub ? `<p class="texto">${A.sub}</p>` : ''}`, botao('Continuar', 'sair-aula', 'forte'), 'final');
     tocarEfeito('certo');
   },
 });
+const exemploSom = (p, txt, cls = '') => `<button class="exemplo ${cls}" ${gravacaoDe(p)}><span class="lado-som">${p.w.map((x) => palavraCom(x)).join('')}</span>${txt ? `<span>${txt}</span>` : ''}${ICO.som}</button>`;
+// O que ele já sabe, por cena: abre e mostra as frases daquela aula. A aula aberta conta.
+const listaDeCenas = () => AULAS.filter((a) => a.fim && feita(a.k)).map((a) => `<details class="por-aula"><summary><b>${maiuscula(a.fim)}</b>${ICO.volta}</summary><div class="lista-frases">${[a, ...(a.p2 && feita(a.p2.k) ? [a.p2] : [])].flatMap((p) => p.frases).map((f) => `<button class="linha-frase" data-a="frase" data-f="${f.id}"><b>${colorido(f)}</b><span>${f.pt}</span>${ICO.som}</button>`).join('')}</div></details>`).join('');
 async function tocarRoteiro() {
   pararSom();
   if (!(await espera(300))) return;
@@ -677,7 +747,7 @@ async function tocarRoteiro() {
 function trocarPeca(b) {
   const f = item(b.dataset.f);
   for (const x of document.querySelectorAll('.pecas .peca')) x.setAttribute('aria-pressed', x === b);
-  $('#lacuna').innerHTML = colorirPalavra(f.w[0]); $('.troca-pt').textContent = f.pt;
+  $('#lacuna').innerHTML = f.x.map((y) => colorirPalavra(y) + y.pont).join(' '); $('.troca-pt').textContent = f.pt;
   A.q.ouvidas.add(f.id);
   if (A.q.ouvidas.size > 1) pe_(botao('Continuar', 'avancar', 'forte'));
   ouvirFrase(f.id, false, b);
@@ -723,7 +793,7 @@ Object.assign(ACOES_AULA, {
   exemplo: () => tocarLinhas(A.passos[A.i].f.exemplo),
   trocar: (d, b) => trocarPeca(b),
   'falar-pt': (d, b) => tocarBotao(b, () => falarPt(frase(A.q.x.f).pt)),
-  'ouvir-dois': async () => { pararSom(); for (const b of document.querySelectorAll('.tom')) if (!(await tocarBotao(b, () => tocarGravacao(somDoPar(+b.dataset.k), { aoTocar: (d) => tracar(b.querySelector('.curva'), d) }))) || !(await espera(350))) return; },
+  'ouvir-dois': async () => { pararSom(); for (const b of document.querySelectorAll('.tom')) if (!(await tocarBotao(b, () => tocarGravacao(somDoPar(+b.dataset.k), { aoTocar: (d) => tracarEm(b, d) }))) || !(await espera(350))) return; },
   'som-do-ex': (d, b) => tocarBotao(b, () => tocarGravacao(gravacoesDe([palavra(A.q.x.p)]))),
   junto: (d, b) => falarJunto(b),
   'shadow-gravar': gravarShadow,

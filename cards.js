@@ -113,6 +113,7 @@ function verNaAula(id) {
 let buscaCards = '';
 const semAcento = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const errosDe = (id) => LADOS.reduce((s, l) => s + (memo(id, l)?.e || 0), 0);
+const maisErrados = (n) => itensLiberados().filter((id) => ITENS[id] && errosDe(id)).sort((a, b) => errosDe(b) - errosDe(a)).slice(0, n);
 const linhaCard = (id, extra = '') => { const f = item(id); return `<button class="linha-frase" data-a="ver-card" data-id="${esc(id)}"><b>${colorido(f)}</b><span>${esc(f.pt)}${extra}</span>${ICO.som}</button>`; };
 function resultadoBusca() {
   const q = semAcento(buscaCards.trim()).replace(/\s+/g, '');

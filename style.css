@@ -313,6 +313,28 @@ dialog { max-height: calc(100dvh - 40px); overflow: auto; } dialog .parte { back
 .de-ouvido .som.grande { margin: auto; } .de-silaba { justify-content: center; font-size: 34px; } .de-situacao .opcoes { margin-top: auto; }
 .ouvir-dois { margin-top: 14px; min-height: 48px; font-size: 16px; background: transparent !important; color: var(--jade) !important; }
 
+/* Versão 3.1 */
+.tracando path { animation-delay: var(--espera, 0s); }
+.b-letra { font: 750 26px system-ui, sans-serif; text-anchor: middle; fill: var(--texto); } .b-dentro { fill: light-dark(#5b1f2b, #2b0f15); } .b-seta { fill: none; stroke: var(--suave); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .b-ar.forte { stroke-dasharray: none; }
+.exemplos.n1 { grid-template-columns: minmax(0, 1fr); } .exemplos.n3 { grid-template-columns: repeat(3, 1fr); } .lado-som { display: inline-flex; gap: .2em; }
+.compara.trio { grid-template-columns: repeat(3, 1fr); }
+.hanzi-grande.curto { font-size: 30px; } .mostra .lado-a { justify-content: center; min-width: 0; font-size: 24px; }
+.lado-peca { display: inline-flex; flex-wrap: wrap; gap: 0 .25em; justify-content: center; }
+.quadro.duplo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tom i { font-style: normal; } .tom .par { display: flex; gap: 2px; } .tom .par .curva { width: 62px; height: 42px; }
+.caixa { display: flex; align-items: center; justify-content: center; gap: 22px; margin: auto 0; } .visor { min-width: 120px; border-bottom: 3px dashed var(--jade); text-align: center; font-size: 52px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .tecla { min-height: 58px; display: grid; place-items: center; border-radius: 18px; background: var(--cartao); font-size: 26px; font-weight: 750; transition: transform .15s; } .tecla:active { transform: scale(.97); }
+.por-aula summary .ico { color: var(--suave); transform: rotate(-90deg); transition: transform .2s; } .por-aula[open] summary .ico { transform: rotate(90deg); } .por-aula summary { gap: 12px; } .cenas { margin-top: 14px; }
+.cacar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .cacar span { padding: 5px 12px; border-radius: 12px; background: var(--cartao); font-size: 16px; } .cacar span span { padding: 0; background: none; font-size: inherit; } .com-video .player { margin-top: 14px; } #conta { font-variant-numeric: tabular-nums; }
+.opcoes.juntas { gap: 8px; margin-top: 16px; } .juntas .opcao { min-height: 60px; padding: 4px 16px; } .vez-n .ico { width: 20px; height: 20px; stroke-width: 3; }
+.filme .btn + .btn { margin-top: 10px; } .titulo-video { font-size: 20px !important; line-height: 1.3; }
+.lista-presa { display: flex; align-items: center; gap: 14px; min-height: 58px; color: var(--suave); border-bottom: 2px solid var(--linha); } .lista-presa small { display: block; font-size: 15px; }
+.acoes { margin-top: 24px; } .acoes .btn { font-size: 16px; line-height: 1.25; } .acoes .btn:only-child { grid-column: 1 / -1; } .acoes:empty { display: none; }
+.medalhas { list-style: none; padding: 0; margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 10px; } .medalhas li { display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--suave); }
+.medalhas i { width: 66px; height: 66px; display: grid; place-items: center; border-radius: 50%; border: 2.5px dashed var(--linha); font-style: normal; font-size: 24px; font-weight: 800; } .medalhas .curva { width: 38px; height: 26px; stroke-width: 6; } .medalhas .ganhou { color: var(--texto); } .medalhas .ganhou i { border: 0; background: var(--jade); color: var(--sobre); } .medalhas small { font-weight: 500; }
+.dias-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; width: 100%; margin-top: 30px; } .dias-semana span { display: grid; justify-items: center; gap: 6px; font-size: 14px; color: var(--suave); } .dias-semana i { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--linha); } .dias-semana .feito i { background: var(--jade); color: var(--sobre); }
+.semana .lista-frases { text-align: left; margin-top: 24px; } .semana p.linha-frase { font-size: 17px; } .semana p.linha-frase b { font-size: 18px; }
+
 /* Avisos */
 #aviso { position: fixed; z-index: 9; left: 20px; right: 20px; top: calc(64px + var(--topo)); max-width: 520px; margin: 0 auto; padding: 14px 18px; border-radius: 16px; background: var(--texto); color: var(--fundo); font-weight: 600; font-size: 16px; opacity: 0; pointer-events: none; transform: translateY(-8px); transition: opacity .2s, transform .2s; }
 #aviso.ver { opacity: 1; transform: none; }

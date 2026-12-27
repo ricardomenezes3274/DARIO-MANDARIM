@@ -36,7 +36,7 @@ async function prepararSons() {
       CRU[nome] = Int16Array.from(x, (v, i) => v * (0.85 / pico) * Math.min(1, i / borda, (x.length - 1 - i) / borda) * 32767); // mesmo volume, sem estalo
     } catch (e) { /* tocarGravacao avisa se fizer falta */ }
   }));
-  for (const [fraca, forte, dur] of [['bu0', 'bu4', 0.16], ['qi0', 'qi4', 0.26]]) if (CRU[forte]) CRU[fraca] = CRU[forte].slice(0, Math.floor(dur * TAXA)).map((v, i, l) => v * 0.45 * Math.min(1, (l.length - i) / 900)); // sem tom: curta e fraca
+  for (const [fraca, forte, dur] of [['bu0', 'bu4', 0.16], ['qi0', 'qi4', 0.26], ['ge0', 'ge4', 0.2], ['le0', 'le4', 0.2], ['de0', 'de1', 0.2]]) if (CRU[forte]) CRU[fraca] = CRU[forte].slice(0, Math.floor(dur * TAXA)).map((v, i, l) => v * 0.45 * Math.min(1, (l.length - i) / 900)); // sem tom: curta e fraca
 }
 // "wo3+shi4+_+ma0": junta gravações; _ é uma pausa
 function pegarSom(nome) {
@@ -101,9 +101,9 @@ if (temFala) { acharVoz(); speechSynthesis.addEventListener?.('voiceschanged', a
 const estadoVoz = () => (!temFala ? 'falta' : vozChinesa ? 'ok' : vozes.length || vozFalhou ? 'falta' : 'talvez');
 
 function tocarFrase(id, devagar = false, aoTocar) {
-  const f = item(id), tamanho = Math.max(2, f.h.length) * 0.32;
+  const f = item(id), texto = f.voz || f.h, tamanho = Math.max(2, texto.length) * 0.32;
   const gravada = () => (f.meu && sonsCarregados && !pegarSom(gravacoesDe(f.w)) ? (avisar('Para ouvir teus cards, baixa a voz chinesa nos Ajustes.'), Promise.resolve(true)) : tocarGravacao(gravacoesDe(f.w), { ritmo: f.rapida ? 1.9 : devagar ? 0.65 : 1, aoTocar }));
-  if (estadoVoz() === 'falta' || vozFalhou) return gravada(); // sem voz: a gravação de gente; o aviso fica na tela
+  if (f.gravada || estadoVoz() === 'falta' || vozFalhou) return gravada(); // sem voz: a gravação de gente; o aviso fica na tela
   const falando = speechSynthesis.speaking || speechSynthesis.pending;
   pararSom();
   const vez = vezSom;
@@ -111,7 +111,7 @@ function tocarFrase(id, devagar = false, aoTocar) {
     let comecou = false, acabou = false, guarda;
     const acabar = (v) => { if (acabou) return; acabou = true; clearTimeout(guarda); if (fimAtual === acabar) fimAtual = null; ok(v); };
     fimAtual = acabar;
-    const u = new SpeechSynthesisUtterance(f.h);
+    const u = new SpeechSynthesisUtterance(texto);
     falaViva = u; // sem esta referência alguns navegadores descartam a fala no meio
     u.lang = 'zh-CN'; if (vozChinesa) u.voice = vozChinesa;
     u.rate = f.rapida ? 2 : devagar ? 0.6 : 0.9;

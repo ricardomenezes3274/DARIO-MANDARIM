@@ -83,6 +83,8 @@ const ACOES = {
   ...ACOES_VOZ,
   ...ACOES_CARDS,
   ...ACOES_HOJE,
+  ...ACOES_HISTORIA,
+  ...ACOES_SEMANA,
   desfazer: () => { const f = desfazer; desfazer = null; f?.(); avisar('Desfeito.'); },
   aula: (d) => abrirAula(d.n),
   ajustes: () => { abaAntes = aba; aba = 'ajustes'; history.pushState({ ajustes: 1 }, ''); desenhar(true); },

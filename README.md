@@ -2,7 +2,7 @@
 
 Curso de mandarim do zero em aulas curtas (PWA). Funciona no Android e no iPhone, também sem internet.
 
-São 14 aulas.
+São 14 aulas em 25 dias: cada aula tem duas partes, e as revisões (5, 10 e 14) têm uma.
 
 | Arquivo | O que tem |
 | --- | --- |
@@ -13,7 +13,8 @@ São 14 aulas.
 | `som.js` | Gravações, voz do aparelho e efeitos |
 | `hoje.js` | Abas Hoje, Tons, Assistir e Progresso |
 | `cards.js`, `fsrs.js`, `pinyin.js` | Cards das aulas, repetição espaçada e leitura de pinyin colado |
-| `videos.js` | Lista de vídeos |
+| `videos.js`, `historia.js` | Listas de vídeos e a história de sábado em 4 passos |
+| `semana.js` | O resumo da semana e as medalhas |
 | `app.js` | Ajustes, avisos e botões |
 | `dados.js` | O que fica salvo e o streak |
 | `nuvem.js`, `sync.js` | Sincronização entre os celulares |

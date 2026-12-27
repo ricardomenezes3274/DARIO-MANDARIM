@@ -41,7 +41,7 @@ async function noBanco(modo, fazer) {
     });
   } finally { bd.close(); }
 }
-let vozesGuardadas = []; // [{ id: "aula|dia", som, tipo }]
+let vozesGuardadas = []; // da mais nova para a mais velha // [{ id: "aula|dia", som, tipo }]
 async function lerVozes() { try { vozesGuardadas = (await noBanco('readonly', (s) => s.getAll())).sort((a, b) => b.id.slice(-10).localeCompare(a.id.slice(-10))); } catch (e) { vozesGuardadas = []; } }
 async function guardarVoz(n, blob) { // uma por aula por dia: a última vale
   const som = await blob.arrayBuffer();
