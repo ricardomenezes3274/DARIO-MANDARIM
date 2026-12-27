@@ -57,38 +57,32 @@ function cartaoPalavras(aprendidas) {
 /* ============================================================
    COLAR PACOTE DE PALAVRAS (JSON)
    ============================================================ */
-let textoPacote = '', previa = null, erroPacote = '', paraJa = true;
+let textoPacote = '', previa = null, nomePacote = '', erroPacote = '', paraJa = true;
+const EXEMPLO_PACOTE = '{"pacote":"Comida","cards":[{"hanzi":"水","pinyin":"shuǐ","pt":"água","exemplo_hanzi":"我要水。","exemplo_pinyin":"Wǒ yào shuǐ.","exemplo_pt":"Quero água."}]}';
 const PEDIDO_PACOTE = `Crie um pacote de 20 palavras em mandarim (chinês simplificado) sobre o tema: [ESCREVA O TEMA AQUI].
-Responda só com um bloco de código JSON, neste formato exato:
-[
-  {
-    "hanzi": "咖啡",
-    "pinyin": "kā fēi",
-    "pt": "café",
-    "frase": "我喜欢喝咖啡。",
-    "frase_pinyin": "Wǒ xǐhuan hē kāfēi.",
-    "frase_pt": "Gosto de tomar café."
-  }
-]
-Regras: pinyin com acento de tom em todas as sílabas (menos as neutras), separadas por espaço. Frases curtas, para iniciante. Português do Brasil.`;
+Responda só com um bloco de código JSON, exatamente neste formato, com todos os cards dentro de "cards":
+${EXEMPLO_PACOTE}
+Regras: pinyin com acento de tom em todas as sílabas (menos as neutras). Frases curtas, para iniciante. Português do Brasil.`;
 
-// Aceita a resposta inteira da IA, com texto em volta do JSON
+// Formato do pacote: o de EXEMPLO_PACOTE. Aceita texto em volta, como na resposta inteira da IA.
 function lerPacote(txt) {
-  const limpo = txt.replace(/[“”]/g, '"').replace(/^\uFEFF/, '');
-  const a = limpo.search(/[[{]/), b = Math.max(limpo.lastIndexOf(']'), limpo.lastIndexOf('}'));
-  if (a < 0 || b <= a) throw new Error('Não achei um JSON aqui. Ele começa com [ e termina com ].');
+  const a = txt.indexOf('{'), b = txt.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('Não achei um pacote aqui. Ele começa com { e termina com }.');
+  const json = txt.slice(a, b + 1);
   let j;
-  try { j = JSON.parse(limpo.slice(a, b + 1)); } catch (e) { throw new Error('O JSON está incompleto ou com um erro de digitação. Copie a resposta inteira de novo.'); }
-  const l = Array.isArray(j) ? j : j.palavras || j.words || j.cards || (j.hanzi ? [j] : null);
-  if (!Array.isArray(l) || !l.length) throw new Error('O JSON não tem uma lista de palavras.');
+  try { j = JSON.parse(json); } catch (e) {
+    try { j = JSON.parse(json.replace(/[“”]/g, '"')); } catch (e2) { throw new Error('O JSON está incompleto ou com um erro de digitação. Copie a resposta inteira de novo.'); } // o teclado do iPhone troca as aspas
+  }
+  const l = j.cards;
+  if (!Array.isArray(l) || !l.length) throw new Error('O pacote precisa ter uma lista "cards" com pelo menos uma palavra.');
   if (l.length > 1000) throw new Error('Pacote grande demais. Cole até 1.000 palavras por vez.');
+  nomePacote = typeof j.pacote === 'string' ? j.pacote.trim().slice(0, 60) : '';
   const vistas = new Set();
   return l.map((x) => {
-    const campo = (...n) => { for (const k of n) if (typeof x?.[k] === 'string' && x[k].trim()) return x[k].trim(); return ''; };
-    const h = campo('hanzi', 'caractere', 'palavra', 'chines').replace(/\s/g, ''), bruto = campo('pinyin');
-    const r = { h, pt: campo('pt', 'portugues', 'português', 'significado', 'traducao').slice(0, 200), f: campo('frase', 'exemplo').slice(0, 200), fp: '', ft: campo('frase_pt', 'fraseTraducao', 'traducao_frase').slice(0, 200), p: '', erro: '', repetida: false };
-    const pf = campo('frase_pinyin', 'frasePinyin');
-    r.fp = /[1-5]/.test(pf) && !/\s\s|[āáǎàēéěèīíǐìōóǒòūúǔù]/.test(pf) ? pf : pf ? `=${pf}` : '';
+    const campo = (k, max) => (typeof x?.[k] === 'string' ? x[k].trim().slice(0, max) : '');
+    const h = campo('hanzi', 40).replace(/\s/g, ''), bruto = campo('pinyin', 80), pf = campo('exemplo_pinyin', 390);
+    // "=" marca um pinyin já pronto, para mostrar como veio
+    const r = { h, p: '', pt: campo('pt', 200), f: campo('exemplo_hanzi', 200), fp: pf && `=${pf}`, ft: campo('exemplo_pt', 200), erro: '', repetida: false };
     r.p = temHanzi(h) ? lerPinyin(bruto, h.length) || '' : '';
     if (!temHanzi(h)) r.erro = 'sem caractere chinês válido';
     else if (!r.pt) r.erro = 'falta o português';
@@ -102,13 +96,13 @@ function telaPacote() {
   const topo = '<header class="topo"><button class="voltar" data-a="aba" data-v="cards">‹ Cards</button><h1>Colar palavras</h1></header>';
   if (!previa) {
     return `${topo}<section class="card"><h2>1. Peça a lista</h2><p class="suave">Copie o pedido, troque o tema e cole no Claude ou em outra IA.</p><button class="btn" data-a="copiar-pedido" style="margin-top:12px">📋 Copiar pedido pronto</button></section>
-      <section class="card"><h2>2. Cole a resposta</h2><textarea id="pacote" rows="7" data-c="pacote" placeholder='[{"hanzi":"咖啡","pinyin":"kā fēi","pt":"café"}]' aria-label="Pacote em JSON">${esc(textoPacote)}</textarea>
+      <section class="card"><h2>2. Cole a resposta</h2><textarea id="pacote" rows="7" data-c="pacote" placeholder="${esc(EXEMPLO_PACOTE)}" aria-label="Pacote em JSON">${esc(textoPacote)}</textarea>
       <button class="btn forte" data-a="ler-pacote">Ver prévia</button>${erroPacote ? `<div class="erro" role="alert"><b>Não deu para ler</b><p>${esc(erroPacote)}</p></div>` : ''}</section>`;
   }
   const boas = previa.filter((x) => !x.erro && !x.repetida), rep = previa.filter((x) => x.repetida), ruins = previa.filter((x) => x.erro);
   const linha = (x) => `<div class="linha-pal"><b lang="zh-CN">${esc(x.h || '?')}</b><span>${esc(x.p ? pinyinPalavra(x.p) : '')}<small>${esc(x.erro || x.pt)}</small></span></div>`;
   const bloco = (t, l, cls) => (l.length ? `<section class="card ${cls}"><h2>${t}</h2>${l.map(linha).join('')}</section>` : '');
-  return `${topo}<section class="card"><h2>${boas.length} ${boas.length === 1 ? 'palavra nova' : 'palavras novas'}</h2><p class="suave">${rep.length} ${rep.length === 1 ? 'repetida' : 'repetidas'} · ${ruins.length} com problema</p>
+  return `${topo}<section class="card">${nomePacote ? `<p class="etiqueta rev">📦 ${esc(nomePacote)}</p>` : ''}<h2>${boas.length} ${boas.length === 1 ? 'palavra nova' : 'palavras novas'}</h2><p class="suave">${rep.length} ${rep.length === 1 ? 'repetida' : 'repetidas'} · ${ruins.length} com problema</p>
       ${boas.length ? `<label class="marca"><input type="checkbox" data-c="para-ja" ${paraJa ? 'checked' : ''}> Estudar estas antes das que faltam</label><button class="btn ok forte" data-a="salvar-pacote">Adicionar ${boas.length}</button>` : ''}
       <button class="btn" data-a="cancelar-pacote">Voltar e corrigir</button></section>
     ${bloco('✅ Entram', boas, '')}${bloco('🔁 Repetidas (ficam de fora)', rep, 'alerta')}${bloco('⚠️ Com problema (ficam de fora)', ruins, 'ruim')}`;

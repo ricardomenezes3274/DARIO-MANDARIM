@@ -29,6 +29,7 @@ function pinyinPalavra(p) {
 // Uma frase: "zhe4 shi4 wo3-men5 ~。"
 function pinyinFrase(fp) {
   if (!fp) return '';
+  if (fp[0] === '=') return fp.slice(1); // veio pronto, de um pacote colado
   let r = '';
   for (const x of fp.split(' ')) {
     if (!x) continue;
