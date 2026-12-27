@@ -1,106 +1,72 @@
 'use strict';
 
 /* ============================================================
-   TELAS: HOJE E AJUSTES, AVISOS E BOTÕES
+   INÍCIO (trilha), AJUSTES, AVISOS E BOTÕES
    ============================================================ */
-let aba = 'hoje'; // hoje | cards | pacote | tons | video | ajustes
-let hojeVisto = iso();
+let aba = 'inicio'; // inicio | ajustes (a aula tem a própria tela, em aula.js)
 
-function telaHoje() {
-  const hoje = iso(), l = tarefas(), n = streak(), feito = D.feitos[hoje], sem = diaSemana(hoje);
-  const seg = somaDias(hoje, -((sem + 6) % 7));
-  const bolinhas = Array.from({ length: 7 }, (_, i) => {
-    const d = somaDias(seg, i), livre = diaSemana(d) === 0, comecou = Object.keys(D.feitos).sort()[0];
-    const cls = D.feitos[d] ? 'ok' : d === hoje ? 'hoje' : d < hoje && !livre && comecou && d > comecou ? 'perdeu' : '';
-    return `<div class="${cls}"><i>${D.feitos[d] ? '✓' : ''}</i>${'DSTQQSS'[diaSemana(d)]}</div>`;
-  }).join('');
-  const depois = !D.prova && { 0: ['📊', 'Wrapped da semana'], 2: ['🗣️', 'Conversa de 20 min'], 4: ['🗣️', 'Conversa de 10 min'] }[sem];
-  const prox = l.find((t) => !t.feito);
-  return `<header class="topo"><p class="suave">${DIAS[sem]}, ${dataBR(hoje).slice(0, 5)}</p><h1>你好, Dario!</h1></header>
-    <section class="card painel streak-card ${n ? '' : 'apagado'}"><span class="chama" aria-hidden="true">🔥</span><div><b>${n}</b><span>${n === 1 ? 'dia seguido' : 'dias seguidos'}</span></div><p class="suave">Recorde: ${recorde()}</p><div class="semana">${bolinhas}</div></section>
-    ${feito ? '<section class="card bom centro"><h2>🎉 Dia completo!</h2><p class="suave">Streak garantido. Descanse ou continue se quiser.</p></section>' : ''}
-    <h2 class="sep">Tarefas de hoje</h2>
-    ${l.map((t, i) => `<section class="card tarefa ${t.feito ? 'feito' : ''}"><div class="t-cab"><span class="ico">${t.feito ? '✅' : t.ico}</span><div><h2>${i + 1}. ${t.nome}</h2><p class="suave">${t.feito ? 'Feito' : `${Math.floor(t.seg / 60)} de ${t.min} min`}</p></div></div>
-      ${t.feito ? '' : `<div class="barra"><i style="width:${Math.min(100, (100 * t.seg) / (t.min * 60))}%"></i></div>`}
-      <button class="btn ${t === prox ? 'forte' : ''}" data-a="aba" data-v="${t.aba}">${t.feito ? 'Fazer mais' : t.seg > 5 ? 'Continuar' : 'Começar'}</button></section>`).join('')}
-    ${sem === 0 && !D.prova ? '<section class="card centro"><h2>Domingo livre</h2><p class="suave">Seu streak não quebra hoje. Se quiser, revise uns cards.</p><button class="btn" data-a="aba" data-v="cards">Revisar cards</button></section>' : ''}
-    ${depois ? `<section class="card em-breve"><div class="t-cab"><span class="ico">${depois[0]}</span><div><h2>${depois[1]}</h2><p class="suave">Chega na próxima etapa. Ainda não conta no streak.</p></div></div></section>` : ''}
-    <section class="card ${D.prova ? 'alerta' : ''}"><div class="t-cab"><span class="ico">📚</span><div><h2>Modo prova</h2><p class="suave">${D.prova ? 'Ligado: só 5 min de cards por dia.' : 'Semana corrida? Só 5 min de cards mantêm o streak.'}</p></div></div>
-      <button class="btn" data-a="prova">${D.prova ? 'Desligar' : 'Ligar modo prova'}</button></section>`;
+function cartaoAula() {
+  const a = aulaAtual(), meio = D.andamento[a.n];
+  if (!pronta(a)) return `<section class="agora"><p class="rotulo">Aula ${a.n}</p><h1>${a.titulo}</h1>${botao('Em preparo', '', 'forte', 'disabled')}</section>`;
+  const p = meio ? montarPassosDaAula(a) : null;
+  return `<section class="agora"><p class="rotulo">Aula ${a.n}</p><h1>${a.titulo}</h1><p class="texto">${maiuscula(a.cena)}</p>
+    ${meio ? `<div class="progresso"><i style="transform:scaleX(${meio.i / (p.length - 1)})"></i></div>` : ''}${botao(meio ? 'Continuar' : 'Começar', 'aula', 'forte', `data-n="${a.n}"`)}</section>`;
 }
-
+function telaInicio() {
+  const atual = aulaAtual().n, dias = streak(), semanas = ouvidoPorSemana();
+  return `<div class="pagina"><header class="topo"><h2 class="marca">Mandarim</h2><p class="streak ${D.dias[iso()] ? 'hoje' : ''}" aria-label="${dias} ${dias === 1 ? 'dia seguido' : 'dias seguidos'}">${ICO.fogo}<b>${dias}</b></p><button class="so-ico" data-a="ajustes" aria-label="Ajustes">${ICO.ajustes}</button></header>
+    ${estadoVoz() === 'falta' ? `<button class="faixa" data-a="ajustes"><b>Falta a voz chinesa</b><span>Ver como baixar</span></button>` : ''}
+    ${cartaoAula()}
+    <ol class="trilha">${AULAS.map((a) => {
+    const estado = passou(a.n) ? 'feita' : a.n === atual ? 'atual' : 'bloqueada', clica = estado === 'feita' || (estado === 'atual' && pronta(a));
+    return `<li class="${estado}"><button data-a="aula" data-n="${a.n}" ${clica ? '' : 'disabled'} aria-label="Aula ${a.n}, ${esc(a.titulo)}, ${estado}"><span class="no">${estado === 'feita' ? ICO.ok : estado === 'atual' ? a.n : ICO.cadeado}</span><span class="nome">${a.titulo}</span></button></li>`;
+  }).join('')}</ol>
+    ${semanas.length ? `<section class="ouvido"><h2>Teu ouvido para tons</h2><div class="semanas">${semanas.map(([d, [c, n]]) => `<div><b>${c} de ${n}</b><span class="coluna"><i style="height:${Math.round((100 * c) / n)}%"></i></span><small>${d === segundaDe(iso()) ? 'esta semana' : dataBR(d).slice(0, 5)}</small></div>`).join('')}</div></section>` : ''}</div>`;
+}
 function telaAjustes() {
-  const v = estadoVoz();
-  return `<header class="topo"><h1>Ajustes</h1></header>
-    <section class="card ${v === 'falta' ? 'alerta' : ''}"><h2>🔊 Voz chinesa</h2><p class="suave">${v === 'ok' ? `Encontrei: ${esc(vozChinesa.name)}.` : v === 'talvez' ? 'O navegador não informou as vozes. Toque em testar.' : 'Não encontrei a voz zh-CN neste aparelho.'}</p>
-      <button class="btn" data-a="falar" data-t="你好！我在学中文。" style="margin-top:12px">Testar a voz</button>
-      <details ${v === 'falta' ? 'open' : ''}><summary><strong>Como baixar a voz</strong><span>▾</span></summary>${ajudaVoz()}</details></section>
+  const v = estadoVoz(), tema = localStorage.getItem('dario-mandarim-tema') || '';
+  return `<div class="pagina"><header class="topo"><button class="so-ico" data-a="voltar" aria-label="Voltar">${ICO.volta}</button><h1 class="titulo">Ajustes</h1></header>
+    <section class="bloco"><h2>Voz chinesa</h2><p class="suave">${v === 'ok' ? `Usando a voz ${esc(vozChinesa.name)}.` : v === 'talvez' ? 'O navegador não informou as vozes.' : 'Este aparelho não tem a voz chinesa. Por enquanto as frases tocam com uma gravação.'}</p>
+      ${v === 'falta' ? ajudaVoz() : ''}${botao(`${ICO.som}Testar a voz`, 'frase-solta', 'claro')}</section>
+    <section class="bloco"><h2>Aparência</h2><div class="segmentos" role="group">${[['', 'Automática'], ['claro', 'Clara'], ['escuro', 'Escura']].map(([k, n]) => `<button data-a="tema" data-v="${k}" aria-pressed="${tema === k}">${n}</button>`).join('')}</div></section>
     ${cartaoConta()}
-    <section class="card"><h2>💾 Backup</h2><p class="suave" style="margin:6px 0 14px">${lerConta() ? 'Com a conta conectada, seus dados já ficam na nuvem. O backup é uma segurança extra.' : 'Sem a conta, seus dados ficam só neste celular. Exporte de vez em quando.'}</p>
-      <p style="margin-bottom:12px">Último backup: ${D.ultimoBackup ? dataBR(D.ultimoBackup) : 'nunca'}</p>
-      <button class="btn forte" data-a="exportar">Exportar dados</button><button class="btn" data-a="importar">Importar backup</button><input id="arquivo" type="file" accept=".json,application/json" hidden></section>
-    <section class="card"><h2>📲 Instalar no celular</h2>${instalado() ? '<p class="suave">O app já está instalado neste aparelho.</p>' : pedidoInstalar ? '<button class="btn forte" data-a="instalar" style="margin-top:12px">Instalar app</button>' : TEXTO_INSTALAR}</section>
-    <p class="suave" style="text-align:center;margin-bottom:10px">Dario Mandarim, versão ${self.VERSAO}<br>Pinyin conferido com o <a href="https://cc-cedict.org" target="_blank" rel="noopener">CC-CEDICT</a> (CC BY-SA 4.0)</p>
-    <button class="btn" data-a="procurar-versao">🔄 Procurar atualização</button>`;
+    <section class="bloco"><h2>Backup</h2><div class="lado">${botao('Exportar', 'exportar', 'claro')}${botao('Importar', 'importar', 'claro')}</div><input id="arquivo" type="file" accept=".json,application/json" hidden></section>
+    ${instalado() ? '' : `<section class="bloco"><h2>Instalar no celular</h2>${pedidoInstalar ? botao('Instalar', 'instalar', 'claro') : TEXTO_INSTALAR}</section>`}
+    <section class="bloco"><h2>Créditos</h2><p class="suave">Gravações: <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">Audio-CMN</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-SA 4.0</a>, 2015), Chen Wang, Yue Tan, Nicolas Vion, Hugo Pierre Lopez. O app corta o silêncio e iguala o volume.</p></section>
+    <p class="versao">Versão ${self.VERSAO}</p>${botao('Procurar atualização', 'procurar-versao', 'claro')}</div>`;
 }
 
-/* ---------- Tempo de estudo: conta só com a tela aberta e você usando ---------- */
-// guardarPendente: a sincronização lê do que está salvo, então os últimos segundos precisam estar lá.
-let mexeu = Date.now(), pendente = 0;
-function guardarPendente() { if (pendente) { pendente = 0; try { localStorage.setItem(CHAVE, JSON.stringify(D)); } catch (e) { /* salvar() avisa */ } } }
-for (const e of ['pointerdown', 'keydown', 'scroll']) addEventListener(e, () => { mexeu = Date.now(); }, { passive: true });
-setInterval(() => {
-  if (document.hidden || $('#dialogo').open) return;
-  const c = aba === 'cards' ? (cardAtual ? 'cards' : '') : aba === 'tons' ? (pergunta ? 'tons' : '') : aba === 'video' ? (passoDaTela() ? 'video' : '') : '';
-  if (!c || (c !== 'video' && Date.now() - mexeu > 60000)) return; // no vídeo você não toca na tela
-  meuUso()[c]++;
-  if (++pendente >= 30) { pendente = 0; salvar(); }
-  if (c !== 'video' && !D.feitos[iso()]) { if (fecharDia()) { salvar(); festa(); } }
-}, 1000);
-
-// Depois de cada resposta: salva, vê se o dia fechou e redesenha
-function depoisDoEstudo(forcar) {
-  const fechou = fecharDia();
-  pendente = 0;
-  salvar();
-  desenhar(false, forcar);
-  if (fechou) festa();
+/* ---------- Tema ---------- */
+function aplicarTema() {
+  const t = localStorage.getItem('dario-mandarim-tema') || '';
+  if (t) document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;
+  const escuro = t ? t === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+  $('meta[name=theme-color]').content = escuro ? '#101714' : '#f3f6f4';
 }
-function festa() {
-  const n = streak();
-  abrirDialogo(`<div class="festa"><p style="font-size:64px;margin:0">🔥</p><h2>${n} ${n === 1 ? 'dia seguido' : 'dias seguidos'}!</h2><p>Você cumpriu tudo de hoje. 太棒了！</p><button class="btn forte" data-r="ok">Boa!</button></div>`).then(() => desenhar(false, true));
-}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', aplicarTema);
 
 /* ---------- Instalar e backup ---------- */
 let pedidoInstalar = null;
 const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedidoInstalar = e; if (aba === 'ajustes') desenhar(); });
-addEventListener('appinstalled', () => { pedidoInstalar = null; avisar('App instalado!', 'bom'); if (aba === 'ajustes') desenhar(); });
-function exportar() {
-  D.ultimoBackup = iso(); salvar();
-  guardarArquivo(`dario-mandarim-${iso()}.json`, JSON.stringify(D, null, 1));
-  desenhar(); avisar('Backup pronto. Guarde no Google Drive!', 'bom');
-}
+addEventListener('appinstalled', () => { pedidoInstalar = null; if (aba === 'ajustes') desenhar(); });
 async function importar(arquivo) {
   let novo;
-  try { novo = conferir(JSON.parse(await arquivo.text())); } catch (e) { return avisar('Este arquivo não é um backup do Dario Mandarim. Nada foi alterado.', 'ruim'); }
-  if (!(await perguntar('Substituir seus dados?', `O backup tem ${Object.keys(novo.cards).length} palavras estudadas e ${Object.keys(novo.feitos).length} dias completos.\nTudo que está no app agora será trocado por ele${lerConta() ? ', também nos seus outros celulares' : ''}.`, 'Importar'))) return;
+  try { novo = conferir(JSON.parse(await arquivo.text())); } catch (e) { return avisar('Este arquivo não é um backup do curso. Nada mudou.'); }
+  if (!(await perguntar('Trocar teus dados?', `O backup tem ${Object.keys(novo.aulas).length} ${Object.keys(novo.aulas).length === 1 ? 'aula feita' : 'aulas feitas'}. O que está no app agora sai do lugar.`, 'Importar'))) return;
   const antes = D; D = novo;
   if (!salvar()) { D = antes; return; }
-  cardAtual = null; pergunta = null;
-  desenhar(true); avisar('Backup importado!', 'bom');
+  desenhar(true); avisar('Backup importado.');
 }
 
 /* ---------- Avisos e janelas ---------- */
-let relogioAviso, desfazer = null;
-function avisar(txt, tipo = '', volta = null) {
+let relogioAviso;
+function avisar(txt) {
   const a = $('#aviso');
-  desfazer = volta;
-  a.innerHTML = `<span>${esc(txt)}</span>${volta ? '<button data-a="desfazer">Desfazer</button>' : ''}`;
-  a.className = `ver ${tipo} ${volta ? 'acao' : ''}`;
+  a.textContent = txt; a.className = 'ver';
   ($('#dialogo').open ? $('#dialogo') : document.body).append(a);
   clearTimeout(relogioAviso);
-  relogioAviso = setTimeout(() => { a.className = ''; }, volta ? 4000 : 2800);
+  relogioAviso = setTimeout(() => { a.className = ''; }, 3500);
 }
 function abrirDialogo(html) { // devolve o valor do botão tocado ('' se fechar)
   const d = $('#dialogo');
@@ -113,68 +79,49 @@ function abrirDialogo(html) { // devolve o valor do botão tocado ('' se fechar)
     d.showModal();
   });
 }
-const perguntar = async (titulo, txt, sim) => (await abrirDialogo(`<h2>${esc(titulo)}</h2><p>${esc(txt)}</p><button class="btn forte centro" data-r="sim">${esc(sim)}</button><button class="btn centro" data-r="">Cancelar</button>`)) === 'sim';
+const perguntar = async (titulo, txt, sim) => (await abrirDialogo(`<h2>${esc(titulo)}</h2><p>${esc(txt)}</p><button class="btn forte" data-r="sim">${esc(sim)}</button><button class="btn claro" data-r="">Cancelar</button>`)) === 'sim';
 
-/* ---------- Desenho da tela ---------- */
-const TELAS = { hoje: telaHoje, cards: telaCards, pacote: telaPacote, tons: telaTons, video: telaVideo, ajustes: telaAjustes };
-function desenhar(proTopo, forcar) {
-  if (aba === 'video' && !proTopo && !forcar && $('.player') && chaveVideo === chaveDoVideo()) return; // não reinicia o vídeo
-  $('#app').innerHTML = TELAS[aba]();
-  for (const b of document.querySelectorAll('#nav button')) b.toggleAttribute('aria-current', false), b.dataset.v === (aba === 'pacote' ? 'cards' : aba) && b.setAttribute('aria-current', 'page');
+/* ---------- Desenho e botões ---------- */
+function desenhar(proTopo) {
+  if (A) return; // no meio da aula, a sincronização não mexe na tela
+  $('#app').innerHTML = aba === 'ajustes' ? telaAjustes() : telaInicio();
   if (proTopo) scrollTo(0, 0);
 }
+function aoMudarVoz() { if (!A && !ocupado()) desenhar(); } // chamado por som.js
 
 const ACOES = {
-  aba: (d) => { if (temFala) speechSynthesis.cancel(); if (pendente) { pendente = 0; salvar(); } aba = d.v; adiantar = false; desenhar(true); },
-  falar: (d) => falar(d.t),
-  virar: virarCard,
-  nota: (d) => darNota(+d.g),
-  'seguir-prova': () => { seguirProva = true; desenhar(true); },
-  prova: () => { D.prova = !D.prova; seguirProva = false; const f = fecharDia(); salvar(); desenhar(); avisar(D.prova ? 'Modo prova ligado. Boa sorte!' : 'Modo prova desligado.', 'bom'); if (f) festa(); },
-  nivel: (d) => { nivelTom = +d.v; pergunta = null; desenhar(); },
-  'proxima-tom': proximaTom,
-  tom: (d) => escolherTom(+d.i, +d.v),
-  'ja-vi': jaVi,
-  dificil,
-  adiantar: () => { adiantar = true; desenhar(true, true); },
-  'qual-video': (d) => { qualVideo = +d.v; desenhar(false, true); },
-  'copiar-pedido': async () => { try { await navigator.clipboard.writeText(PEDIDO_PACOTE); avisar('Copiado! Troque o tema antes de enviar.', 'bom'); } catch (e) { avisar('Não consegui copiar neste navegador.', 'ruim'); } },
-  'ler-pacote': () => { erroPacote = ''; try { previa = lerPacote(textoPacote); } catch (e) { erroPacote = e.message; previa = null; } desenhar(!!previa); },
-  'salvar-pacote': salvarPacote,
-  'cancelar-pacote': () => { previa = null; desenhar(true); },
-  desfazer: () => { const f = desfazer; desfazer = null; f?.(); avisar('Desfeito.'); },
+  ...ACOES_AULA,
+  aula: (d) => abrirAula(+d.n),
+  ajustes: () => { aba = 'ajustes'; history.pushState({ ajustes: 1 }, ''); desenhar(true); },
+  voltar: () => { if (history.state?.ajustes) history.back(); else { aba = 'inicio'; desenhar(true); } },
+  'frase-solta': (d, b) => tocarBotao(b, () => { liberarSom(); return tocarFrase('nihao'); }),
+  tema: (d) => { if (d.v) localStorage.setItem('dario-mandarim-tema', d.v); else localStorage.removeItem('dario-mandarim-tema'); aplicarTema(); desenhar(); },
   'sync-agora': () => sincronizar(),
   'sair-conta': sairConta,
-  exportar,
+  exportar: () => guardarArquivo(`dario-mandarim-${iso()}.json`, JSON.stringify(D, null, 1)),
   importar: () => $('#arquivo').click(),
   instalar: async () => { const p = pedidoInstalar; pedidoInstalar = null; await p?.prompt(); desenhar(); },
   'procurar-versao': procurarVersao,
   'trocar-versao': () => registro?.waiting?.postMessage('trocar'),
 };
-document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (b) ACOES[b.dataset.a](b.dataset, b); });
-document.addEventListener('input', (ev) => { if (ev.target.dataset.c === 'pacote') textoPacote = ev.target.value; });
-document.addEventListener('change', (ev) => {
-  const c = ev.target;
-  if (c.id === 'arquivo') { const f = c.files[0]; c.value = ''; if (f) importar(f); } else if (c.dataset.c === 'para-ja') paraJa = c.checked;
-});
-// Saiu do app: guarda o tempo. Voltou: se virou o dia, a tela vai para o dia novo
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (pendente) { pendente = 0; salvar(); } return; }
-  mexeu = Date.now();
-  if (hojeVisto !== iso()) { hojeVisto = iso(); aba = 'hoje'; cardAtual = null; pergunta = null; adiantar = false; seguirProva = false; if (!$('#dialogo').open) desenhar(true); }
-});
+document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (b && !b.disabled) ACOES[b.dataset.a]?.(b.dataset, b); });
+document.addEventListener('change', (ev) => { const c = ev.target; if (c.id === 'arquivo') { const f = c.files[0]; c.value = ''; if (f) importar(f); } });
+addEventListener('popstate', () => { if (A) fecharAula(); else { aba = 'inicio'; desenhar(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pararSom(); else if (!A && !$('#dialogo').open && !ocupado()) desenhar(); });
 
-/* ---------- Versão nova do app (seus dados não são tocados) ---------- */
+/* ---------- Versão nova do app (os dados não são tocados) ---------- */
 let registro = null;
 const mostrarVersaoNova = () => { $('#nova').hidden = false; };
 function acompanhar(w) { w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) mostrarVersaoNova(); }); }
 async function procurarVersao() {
-  if (!registro) return avisar('Abra o app pelo endereço dele para atualizar.');
+  if (!registro) return avisar('Abre o app pelo endereço dele para atualizar.');
   avisar('Procurando...');
-  try { await registro.update(); } catch (e) { return avisar('Sem internet agora. Tente de novo depois.'); }
+  try { await registro.update(); } catch (e) { return avisar('Sem internet agora. Tenta de novo depois.'); }
   if (registro.waiting) return mostrarVersaoNova();
-  avisar(registro.installing ? 'Baixando a versão nova...' : `Você já está na mais nova (${self.VERSAO}).`, 'bom');
+  avisar(registro.installing ? 'Baixando a versão nova...' : `Já é a mais nova (${self.VERSAO}).`);
 }
+aplicarTema();
+if (history.state) history.replaceState(null, '');
 desenhar(true);
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) {
@@ -183,8 +130,7 @@ if ('serviceWorker' in navigator) {
     if (!tinha) { tinha = true; return; }
     if (recarregando) return;
     recarregando = true;
-    const d = document.querySelector('dialog[open]');
-    if (d) d.addEventListener('close', () => location.reload(), { once: true }); else location.reload();
+    location.reload();
   });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
     registro = r;

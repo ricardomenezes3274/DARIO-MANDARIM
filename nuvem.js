@@ -7,9 +7,9 @@ const NUVEM = { projeto: 'dario-apps-daf0b', chave: 'AIzaSyBx_gF8eLXoqD8bF3-4QpH
 // Como os dados deste app viram registros na nuvem (usado por sync.js)
 const MOLDE = {
   nome: 'mandarim',
-  chave: 'dario-mandarim-dados', // o mesmo valor de CHAVE
+  chave: 'dario-mandarim-curso', // o mesmo valor de CHAVE
   listas: {},
-  mapas: ['cards', 'uso', 'feitos', 'videos', 'repetir', 'extras'],
+  mapas: ['aulas', 'andamento', 'dias', 'ouvido'],
   conjuntos: [],
-  campos: ['prova'],
+  campos: [],
 };

@@ -1,63 +1,46 @@
 'use strict';
 
 /* ============================================================
-   DADOS: o que fica salvo no celular e as contas do dia
+   DADOS: o que fica salvo no celular, streak e progresso
    ============================================================ */
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const limita = (n, a, b) => Math.min(b, Math.max(a, n));
 
-/* ---------- Datas (sempre AAAA-MM-DD, no horário do celular) ---------- */
-const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+/* ---------- Datas (AAAA-MM-DD, no horário do celular) ---------- */
 function iso(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 const meioDia = (s) => new Date(s + 'T12:00:00');
 const somaDias = (s, n) => { const d = meioDia(s); d.setDate(d.getDate() + n); return iso(d); };
-const diasEntre = (a, b) => Math.round((meioDia(b) - meioDia(a)) / 86400000);
-const diaSemana = (s) => meioDia(s).getDay();
 const dataBR = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 const dataValida = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(meioDia(s)) && iso(meioDia(s)) === s;
+const segundaDe = (s) => somaDias(s, -((meioDia(s).getDay() + 6) % 7));
 
 /* ---------- O que é salvo ----------
-   cards:   { 你: { s, d, st, p, u, v, t, n, e, i } }   memória de cada palavra (ver fsrs.js)
-   uso:     { 'dia|aparelho': { cards, tons, video (segundos), rev, novos, tom: {1:[certas,total]..}, n1:[..], n2:[..] } }
-   feitos:  { dia: 1 }          dias com todas as tarefas cumpridas
-   videos:  { passo: dia }      vídeos já vistos
-   repetir: { dia: passo }      "muito difícil, repetir amanhã"
-   extras:  { palavra: {...} }  palavras dos pacotes colados
+   aulas:     { n: { c, t, d, v } }     melhor prática (c certas de t), dia da última vez, vezes feitas
+   andamento: { n: {...} }              onde parou dentro de cada aula (ver aula.js)
+   dias:      { dia: 1 }                dias com aula terminada (streak)
+   ouvido:    { 'segunda|aparelho': [certas, total] }   treino de tom por semana
+   O progresso da primeira versão do app fica em outra chave e não é lido aqui.
    ---------------------------------------- */
-const CHAVE = 'dario-mandarim-dados';
-const NOVOS_POR_DIA = 10;
-const dadosPadrao = () => ({ versao: 1, cards: {}, uso: {}, feitos: {}, videos: {}, repetir: {}, extras: {}, prova: false, ultimoBackup: '' });
-
-const numero = (v, a, b, padrao) => (Number.isFinite(v) ? limita(v, a, b) : padrao);
-const mapa = (m, pode, arruma) => Object.fromEntries(Object.entries(m && typeof m === 'object' && !Array.isArray(m) ? m : {}).filter(([k, v]) => pode(k, v)).map(([k, v]) => [k, arruma ? arruma(v) : v]));
-const par = (x) => { const n = Math.round(numero(x?.[1], 0, 1e6, 0)); return [Math.round(numero(x?.[0], 0, n, 0)), n]; };
-const temHanzi = (s) => typeof s === 'string' && s.length <= 20 && /^[\u3400-\u9fff]+$/.test(s);
-const texto = (s, max = 200) => (typeof s === 'string' ? s.slice(0, max) : '');
+const CHAVE = 'dario-mandarim-curso';
+const dadosPadrao = () => ({ versao: 2, aulas: {}, andamento: {}, dias: {}, ouvido: {} });
+const inteiro = (v, a, b, padrao) => (Number.isFinite(v) ? Math.min(b, Math.max(a, Math.round(v))) : padrao);
+const mapa = (m, pode, arruma) => Object.fromEntries(Object.entries(m && typeof m === 'object' && !Array.isArray(m) ? m : {}).filter(([k, v]) => pode(k, v)).map(([k, v]) => [k, arruma(v)]));
+const ehAula = (k) => AULAS.some((a) => String(a.n) === k);
 
 // Deixa os dados no formato certo, venham do celular, da nuvem ou de um backup
 function conferir(d) {
-  if (!d || typeof d !== 'object' || !d.cards || typeof d.cards !== 'object') throw new Error('formato');
+  if (!d || typeof d !== 'object' || !d.aulas || typeof d.aulas !== 'object') throw new Error('formato');
+  const lista = (l, max) => (Array.isArray(l) ? l.filter((x) => Number.isInteger(x) && x >= 0 && x < 100).slice(0, max) : []);
   return {
-    versao: 1,
-    cards: mapa(d.cards, (k, c) => temHanzi(k) && c && dataValida(c.u) && dataValida(c.v), (c) => ({
-      s: numero(c.s, 0.01, 36500, 1), d: numero(c.d, 1, 10, 5), st: [1, 2, 3].includes(c.st) ? c.st : 2, p: c.p === 1 ? 1 : 0,
-      u: c.u, v: c.v, t: numero(c.t, 0, 1e14, 0), n: numero(c.n, 0, 1e6, 1), e: numero(c.e, 0, 1e6, 0), i: dataValida(c.i) ? c.i : c.u,
+    versao: 2,
+    aulas: mapa(d.aulas, (k, x) => ehAula(k) && x && dataValida(x.d), (x) => { const t = inteiro(x.t, 1, 99, 1); return { c: inteiro(x.c, 0, t, 0), t, d: x.d, v: inteiro(x.v, 1, 9999, 1) }; }),
+    andamento: mapa(d.andamento, (k, x) => ehAula(k) && x && typeof x === 'object', (x) => ({
+      i: inteiro(x.i, 0, 99, 0), fila: Array.isArray(x.fila) ? lista(x.fila, 99) : null, certas: inteiro(x.certas, 0, 99, 0), erradas: lista(x.erradas, 99), tom: Array.isArray(x.tom) ? lista(x.tom, 99) : null, tomI: inteiro(x.tomI, 0, 99, 0), linha: inteiro(x.linha, 0, 99, 0),
     })),
-    uso: mapa(d.uso, (k, u) => dataValida(k.slice(0, 10)) && k[10] === '|' && u && typeof u === 'object', (u) => ({
-      cards: numero(u.cards, 0, 86400, 0), tons: numero(u.tons, 0, 86400, 0), video: numero(u.video, 0, 86400, 0), rev: numero(u.rev, 0, 1e5, 0), novos: numero(u.novos, 0, 1e4, 0),
-      tom: Object.fromEntries(['1', '2', '3', '4', '5'].map((t) => [t, par(u.tom?.[t])])), n1: par(u.n1), n2: par(u.n2),
-    })),
-    feitos: mapa(d.feitos, (k) => dataValida(k), () => 1),
-    videos: mapa(d.videos, (k, v) => k.length < 80 && dataValida(v)),
-    repetir: mapa(d.repetir, (k, v) => dataValida(k) && typeof v === 'string' && v.length < 80),
-    extras: mapa(d.extras, (k, x) => temHanzi(k) && x && typeof x.p === 'string' && typeof x.pt === 'string', (x) => ({
-      p: texto(x.p, 80), pt: texto(x.pt), f: texto(x.f), fp: texto(x.fp, 400), ft: texto(x.ft), o: numero(x.o, 0, 1e14, 0), ...(x.ja ? { ja: 1 } : {}),
-    })),
-    prova: d.prova === true,
-    ultimoBackup: dataValida(d.ultimoBackup) ? d.ultimoBackup : '',
+    dias: mapa(d.dias, (k) => dataValida(k), () => 1),
+    ouvido: mapa(d.ouvido, (k, x) => dataValida(k.slice(0, 10)) && k[10] === '|' && Array.isArray(x), (x) => { const n = inteiro(x[1], 0, 1e6, 0); return [inteiro(x[0], 0, n, 0), n]; }),
   };
 }
 function carregar() {
@@ -69,80 +52,34 @@ function carregar() {
   }
 }
 function salvar() {
-  try { localStorage.setItem(CHAVE, JSON.stringify(D)); } catch (e) { avisar('Não consegui salvar: a memória do navegador está cheia.', 'ruim'); return false; }
+  try { localStorage.setItem(CHAVE, JSON.stringify(D)); } catch (e) { avisar('Não consegui salvar: a memória do navegador está cheia.'); return false; }
   depoisDeSalvar();
   return true;
 }
 let D = carregar();
 
-/* ---------- Palavras: as 1.000 do arquivo + as coladas ---------- */
-const BASE = self.PALAVRAS.map(([h, p, pt, f, fp, ft, tom]) => ({ h, p, pt, f, fp, ft, tom }));
-const DA_BASE = new Map(BASE.map((w) => [w.h, w]));
-function palavra(h) {
-  if (DA_BASE.has(h)) return DA_BASE.get(h);
-  const x = D.extras[h];
-  return x ? { h, p: x.p, pt: x.pt, f: x.f, fp: x.fp, ft: x.ft } : null;
-}
-// Ordem de estudo: coladas "para já", depois as mais comuns, depois as outras coladas
-function ordemEstudo() {
-  const x = Object.keys(D.extras).filter((h) => !DA_BASE.has(h)).sort((a, b) => D.extras[a].o - D.extras[b].o);
-  return [...x.filter((h) => D.extras[h].ja), ...BASE.map((w) => w.h), ...x.filter((h) => !D.extras[h].ja)];
-}
-
-/* ---------- Uso do dia (cada aparelho tem o seu registro, para um não apagar o outro) ---------- */
 const APARELHO = (() => {
   let a = localStorage.getItem('dario-mandarim-aparelho');
   if (!a) { a = Math.random().toString(36).slice(2, 8); localStorage.setItem('dario-mandarim-aparelho', a); }
   return a;
 })();
-const usoNovo = () => ({ cards: 0, tons: 0, video: 0, rev: 0, novos: 0, tom: { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [0, 0], 5: [0, 0] }, n1: [0, 0], n2: [0, 0] });
-const meuUso = () => (D.uso[`${iso()}|${APARELHO}`] ??= usoNovo());
-function somaUso(pode) { // soma os aparelhos nos dias escolhidos
-  const t = usoNovo(), junta = (a, b) => { a[0] += b[0]; a[1] += b[1]; };
-  for (const k in D.uso) {
-    if (!pode(k.slice(0, 10))) continue;
-    const u = D.uso[k];
-    for (const c of ['cards', 'tons', 'video', 'rev', 'novos']) t[c] += u[c];
-    for (const c in t.tom) junta(t.tom[c], u.tom[c]);
-    junta(t.n1, u.n1); junta(t.n2, u.n2);
-  }
-  return t;
-}
-const usoDe = (dia) => somaUso((d) => d === dia);
 
-/* ---------- Tarefas do dia e streak ---------- */
-const MIN_TONS = 20; // sem mais cards, 20 tons fecham a tarefa
-function tarefas(dia = iso()) {
-  const u = usoDe(dia), semana = diaSemana(dia), acabou = dia === iso() && !contaFila().total;
-  if (D.prova) return [{ id: 'cards', ico: '🃏', nome: 'Cards', min: 5, seg: u.cards, feito: u.cards >= 300 || (acabou && u.rev > 0), aba: 'cards' }];
-  if (semana === 0) return [];
-  if (semana === 6) return [{ id: 'video', ico: '🎬', nome: 'História animada', min: 30, seg: u.video, feito: videoFeito(dia), aba: 'video' }];
-  return [
-    { id: 'cards', ico: '🃏', nome: 'Cards e tons', min: 10, seg: u.cards + u.tons, feito: u.cards + u.tons >= 600 || (acabou && u.rev > 0 && u.n1[1] + u.n2[1] >= MIN_TONS), aba: acabou ? 'tons' : 'cards' },
-    { id: 'video', ico: '📺', nome: 'Vídeo do dia', min: 15, seg: u.video, feito: videoFeito(dia), aba: 'video' },
-  ];
-}
+/* ---------- Progresso ---------- */
+const META = 0.8;
+const passou = (n) => { const x = D.aulas[n]; return !!x && x.c / x.t >= META; };
+const pronta = (a) => !!a.frases;
+const aberta = (a) => a.n === 1 || passou(a.n - 1);
+// A aula de agora: a primeira que ainda não passou
+const aulaAtual = () => AULAS.find((a) => !passou(a.n)) || AULAS.at(-1);
+const frasesSabidas = () => AULAS.filter((a) => pronta(a) && D.aulas[a.n]).flatMap((a) => a.frases);
 function streak() {
-  let n = 0;
-  for (let d = iso(), i = 0; i < 5000; i++, d = somaDias(d, -1)) {
-    if (D.feitos[d]) n++;
-    else if (i > 0 && diaSemana(d) !== 0) break; // hoje ainda dá tempo; domingo por enquanto é livre
-  }
+  let n = 0, d = iso();
+  if (!D.dias[d]) d = somaDias(d, -1); // hoje ainda dá tempo
+  while (D.dias[d]) { n++; d = somaDias(d, -1); }
   return n;
 }
-function recorde() {
-  let melhor = 0, n = 0, antes = null;
-  for (const d of Object.keys(D.feitos).sort()) {
-    let seguido = false;
-    if (antes) { let x = somaDias(antes, 1); if (diaSemana(x) === 0 && x !== d) x = somaDias(x, 1); seguido = x === d; }
-    n = seguido ? n + 1 : 1; antes = d; melhor = Math.max(melhor, n);
-  }
-  return melhor;
-}
-// Fecha o dia quando todas as tarefas estão cumpridas. O dia fechado não reabre se as regras mudarem.
-function fecharDia() {
-  const l = tarefas();
-  if (D.feitos[iso()] || !l.length || !l.every((t) => t.feito)) return false;
-  D.feitos[iso()] = 1;
-  return true;
+function ouvidoPorSemana() { // soma os aparelhos
+  const s = {};
+  for (const k in D.ouvido) { const x = (s[k.slice(0, 10)] ??= [0, 0]); x[0] += D.ouvido[k][0]; x[1] += D.ouvido[k][1]; }
+  return Object.entries(s).filter(([, x]) => x[1]).sort(([a], [b]) => a.localeCompare(b)).slice(-6);
 }

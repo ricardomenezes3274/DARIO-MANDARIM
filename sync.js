@@ -62,7 +62,7 @@ function lerNotas(uid) {
 }
 const guardarNotas = (n) => localStorage.setItem(CHAVE_SYNC, JSON.stringify(n));
 // Sempre a partir do que está salvo: outra janela do app pode ter salvado depois desta
-function dadosSalvos() { guardarPendente(); const t = localStorage.getItem(CHAVE); return t ? conferir(JSON.parse(t)) : D; }
+function dadosSalvos() { const t = localStorage.getItem(CHAVE); return t ? conferir(JSON.parse(t)) : D; }
 
 function marcarMudancas() {
   clearTimeout(relogioMarca);
@@ -165,8 +165,8 @@ async function sincronizar() {
     // uma janela de cada vez, se o app estiver aberto em duas
     if (navigator.locks) await navigator.locks.request(CHAVE_SYNC, rodadaSync); else await rodadaSync();
   } catch (e) {
-    if (e.login) { const c = lerConta(); if (c) localStorage.setItem(CHAVE_CONTA, JSON.stringify({ ...c, expirou: true })); if (aba === 'ajustes') desenhar(); }
-    mostrarEstado(e.login ? 'Entre de novo para continuar sincronizando.' : e.status === 403 ? 'A nuvem recusou o acesso. Seus dados continuam neste celular.'
+    if (e.login) { const c = lerConta(); if (c) localStorage.setItem(CHAVE_CONTA, JSON.stringify({ ...c, expirou: true })); if (aba === 'ajustes' && !A) desenhar(); }
+    mostrarEstado(e.login ? 'Entra de novo para continuar sincronizando.' : e.status === 403 ? 'A nuvem recusou o acesso. Teus dados continuam neste celular.'
       : e.status === 429 ? 'Limite gratuito de hoje atingido. Tento de novo depois.' : 'Não consegui sincronizar agora. Tento de novo sozinho.');
   } finally {
     sincronizando = false;
@@ -182,7 +182,7 @@ async function rodadaSync() {
   let n = marcarMudancas();
   const veio = await baixar(uid, token, n.cursor);
   if (lerConta()?.uid !== uid) return; // saiu da conta no meio do caminho
-  if (veio.docs.some((r) => r.k !== 'comum') && ocupado()) { mostrarEstado('Tem novidade. Entra quando você terminar aqui.'); agendarSync(3000); return; }
+  if (veio.docs.some((r) => r.k !== 'comum') && ocupado()) { mostrarEstado('Tem novidade. Entra quando tu terminar aqui.'); agendarSync(3000); return; }
 
   // daqui até guardar não há espera: ninguém salva no meio
   n = marcarMudancas();
@@ -223,7 +223,7 @@ async function entrarConta(email, senha) {
   let j;
   try { j = await pedir(URL_LOGIN(), { email, password: senha, returnSecureToken: true }); } catch (e) {
     const m = e.message;
-    return avisar(/INVALID|NOT_FOUND|MISSING/.test(m) ? 'E-mail ou senha não conferem.' : /TOO_MANY/.test(m) ? 'Muitas tentativas. Espere alguns minutos.' : /DISABLED/.test(m) ? 'Essa conta está desativada.' : 'Não consegui entrar. Confira a internet.', 'ruim');
+    return avisar(/INVALID|NOT_FOUND|MISSING/.test(m) ? 'E-mail ou senha não conferem.' : /TOO_MANY/.test(m) ? 'Muitas tentativas. Espera alguns minutos.' : /DISABLED/.test(m) ? 'Essa conta está desativada.' : 'Não consegui entrar. Confere a internet.', 'ruim');
   }
   localStorage.setItem(CHAVE_CONTA, JSON.stringify({ uid: j.localId, email: j.email, id: j.idToken, refresh: j.refreshToken, vence: Date.now() + j.expiresIn * 1000 }));
   document.activeElement?.blur?.();
@@ -232,7 +232,7 @@ async function entrarConta(email, senha) {
   sincronizar();
 }
 async function sairConta() {
-  if (!(await perguntar('Sair da conta neste celular?', 'Seus dados continuam aqui e na nuvem, mas este celular para de sincronizar todos os seus apps.', 'Sair'))) return;
+  if (!(await perguntar('Sair da conta neste celular?', 'Teus dados continuam aqui e na nuvem, mas este celular para de sincronizar todos os teus apps.', 'Sair'))) return;
   for (const k of Object.keys(localStorage)) if (k === CHAVE_CONTA || k.endsWith('-sync') || k.endsWith('-sync-hora')) localStorage.removeItem(k);
   desenhar();
 }
@@ -241,7 +241,7 @@ function textoEstado() {
   const h = +localStorage.getItem(`${CHAVE_SYNC}-hora`);
   if (!h) return 'Ainda não sincronizou.';
   const d = new Date(h);
-  return `✅ Sincronizado ${iso(d) === iso() ? 'hoje' : `em ${dataBR(iso(d))}`} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `Sincronizado ${iso(d) === iso() ? 'hoje' : `em ${dataBR(iso(d))}`} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 function mostrarEstado(t) { syncEstado = t; const e = document.querySelector('#estado-sync'); if (e) e.textContent = textoEstado(); }
 
@@ -249,9 +249,9 @@ function cartaoConta() {
   if (!syncLigado()) return '';
   const c = lerConta();
   return c && !c.expirou
-    ? `<section class="card"><h2>☁️ Sincronização</h2><p class="suave">Conta: ${esc(c.email)}. A mesma dos seus outros apps.</p><p id="estado-sync" role="status" style="margin:10px 0 12px">${esc(textoEstado())}</p>
-      <button class="btn" data-a="sync-agora">🔄 Sincronizar agora</button><button class="btn perigo" data-a="sair-conta">Sair da conta</button></section>`
-    : `<section class="card ${c ? 'alerta' : ''}"><h2>☁️ Sincronização</h2><p class="suave">${c ? 'Seu acesso venceu. Entre de novo para continuar.' : 'Entre com a mesma conta nos seus celulares e tudo aparece nos dois.'}</p>
+    ? `<section class="bloco"><h2>Sincronização</h2><p class="suave">Conta: ${esc(c.email)}. A mesma dos teus outros apps.</p><p id="estado-sync" role="status" style="margin:10px 0 12px">${esc(textoEstado())}</p>
+      <button class="btn claro" data-a="sync-agora">Sincronizar agora</button><button class="btn claro" data-a="sair-conta">Sair da conta</button></section>`
+    : `<section class="bloco"><h2>Sincronização</h2><p class="suave">${c ? 'Teu acesso venceu. Entra de novo para continuar.' : 'Entra com a mesma conta nos teus celulares e tudo aparece nos dois.'}</p>
       <form id="form-conta" style="margin-top:12px"><label>E-mail<input type="email" name="email" autocomplete="username" required value="${esc(c?.email || '')}"></label>
       <label style="margin:12px 0">Senha<input type="password" name="senha" autocomplete="current-password" required></label><button class="btn forte">Entrar</button></form></section>`;
 }
@@ -282,8 +282,8 @@ function iniciarSync() {
    ============================================================ */
 const ehIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const TEXTO_INSTALAR = ehIphone
-  ? '<p class="suave">No Safari, toque em Compartilhar e em "Adicionar à Tela de Início". Depois abra sempre pelo ícone novo.</p>'
-  : '<p class="suave">No Chrome do Android, toque nos três pontinhos e em "Adicionar à tela inicial" ou "Instalar app".</p>';
+  ? '<p class="suave">No Safari, toca em Compartilhar e em "Adicionar à Tela de Início". Depois abre sempre pelo ícone novo.</p>'
+  : '<p class="suave">No Chrome do Android, toca nos três pontinhos e em "Adicionar à tela inicial" ou "Instalar app".</p>';
 function ligarOutroApp() {
   const a = document.querySelector('#outro-app');
   a.href = MOLDE.outro[/\/DARIO-/i.test(location.pathname) ? 0 : 1];
