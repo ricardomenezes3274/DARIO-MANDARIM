@@ -4,9 +4,10 @@
 importScripts('versao.js');
 const CACHE = 'dario-mandarim-v' + self.VERSAO;
 const ARQUIVOS = [
-  './', 'index.html', 'style.css', 'manifest.webmanifest', 'versao.js', 'curso.js', 'nuvem.js', 'dados.js', 'sync.js', 'som.js', 'aula.js', 'app.js',
+  './', 'index.html', 'style.css', 'manifest.webmanifest', 'versao.js', 'curso.js', 'gravacoes.js', 'cenas.js', 'nuvem.js', 'dados.js', 'sync.js', 'som.js', 'aula.js', 'voz.js', 'app.js',
   'icone-192.png', 'icone-512.png', 'icone-maskable-512.png',
-  ...['ni2', 'ni3', 'hao3', 'xie4', 'zai4', 'jian4', 'ma1', 'ma4', 'xiexie', 'zaijian'].map((s) => 'som-' + s + '.mp3'),
+  'sons.bin',
+
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

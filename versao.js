@@ -1,2 +1,2 @@
 // Aumente este número em TODA atualização. É ele que faz o celular baixar a versão nova.
-self.VERSAO = '2.0';
+self.VERSAO = '2.1';

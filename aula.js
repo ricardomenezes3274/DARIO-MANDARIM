@@ -10,11 +10,15 @@ let A = null;
 /* ---------- Peças de tela ---------- */
 const CURVA = { 1: 'M8 10H52', 2: 'M8 32C24 30 42 22 52 8', 3: 'M8 18C13 33 32 38 40 30S50 19 52 16', 4: 'M10 7C22 11 38 22 50 34', 0: 'M30 22h.01' };
 const curva = (t) => `<svg class="curva" viewBox="0 0 60 40" aria-hidden="true"><path pathLength="1" d="${CURVA[t]}"/></svg>`;
-const silaba = ([txt, t]) => `<span class="sil t${t}">${curva(t)}<b>${txt}</b></span>`;
-const pinyin = (f, cls = '') => `<p class="pinyin ${cls} ${f.junto ? 'junto' : ''}" lang="zh-Latn-pinyin">${f.s.map(silaba).join('')}</p>`;
-const escrito = (f) => f.s.map((x) => x[0]).join(f.junto ? '' : ' ');
+const silaba = ([txt, t]) => (t === null ? `<span class="sil nome-proprio"><b>${txt}</b></span>` : `<span class="sil t${t}">${curva(t)}<b>${txt}</b></span>`);
+const palavraCom = (x, pont) => `<span class="palavra">${x.sil.map(silaba).join('')}${pont && x.pont ? `<b class="pont">${x.pont}</b>` : ''}</span>`;
+const silabasDe = (f) => f.w.reduce((s, x) => s + x.sil.length + (x.nome ? 1 : 0), 0);
+const pinyin = (f, cls = '') => `<p class="pinyin ${cls === 'media' ? 'media' : silabasDe(f) <= 2 ? 'enorme' : silabasDe(f) <= 3 ? 'grande' : 'longa'} ${cls}" lang="zh-Latn-pinyin">${f.w.map((x) => palavraCom(x, true)).join('')}</p>`;
+const semPonto = (x) => x.sil.map((s) => s[0]).join('');
+const escrito = (f) => f.w.map((x) => semPonto(x) + x.pont).join(' ');
 const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const colorido = (f, fala) => f.s.map(([x, t], i) => `<span class="t${t}">${fala && !i ? maiuscula(x) : x}</span>`).join(f.junto ? "" : " ") + (fala ? "!" : ""); // pinyin em linha, com a cor de cada tom
+const colorirPalavra = (x) => x.sil.map(([s, t]) => (t === null ? s : `<span class="t${t}">${s}</span>`)).join('');
+const colorido = (f) => f.w.map((x) => colorirPalavra(x) + x.pont).join(' '); // pinyin em linha, com a cor de cada tom
 const ICO = {
   som: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg>',
   x: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -22,64 +26,71 @@ const ICO = {
   cadeado: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.500" y="11" width="13" height="9" rx="2.500"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>',
   fogo: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.5 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2.200 1-3.700 2.200-4.800.3 1.600 1 2.300 1.800 2.600C10 8.500 10.500 5.500 12 3z"/></svg>',
   ajustes: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
+  mic: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>',
   volta: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg>',
 };
-const CENA_LOJA = `<svg class="cena" viewBox="0 0 340 210" aria-hidden="true">
-  <path class="c-chao" d="M14 192H326"/><rect class="c-parede" x="52" y="62" width="236" height="130" rx="6"/>
-  <rect class="c-vidro" x="72" y="104" width="116" height="60" rx="5"/><path class="c-linha" d="M72 164H188"/>
-  <g class="c-garrafa"><path d="M88 163v-26q0-5 4-7v-7h8v7q4 2 4 7v26z"/><path d="M118 163v-26q0-5 4-7v-7h8v7q4 2 4 7v26z"/><path d="M148 163v-26q0-5 4-7v-7h8v7q4 2 4 7v26z"/></g>
-  <path class="c-rotulo" d="M88 144h16v9H88zM118 144h16v9h-16zM148 144h16v9h-16z"/>
-  <rect class="c-porta" x="212" y="104" width="54" height="88" rx="5"/><rect class="c-vidro" x="220" y="112" width="38" height="42" rx="3"/><circle class="c-macaneta" cx="256" cy="166" r="3"/>
-  <path class="c-toldo" d="M44 50H296L306 84H34z"/><path class="c-faixa" d="M79 50h36l-3 34H72zM151 50h36l5 34h-44zM223 50h36l12 34h-41z"/>
-  <path class="c-toldo" d="M34 84h38.900a19.400 14 0 0 1-38.900 0zM111.700 84h38.900a19.400 14 0 0 1-38.900 0zM189.400 84h38.900a19.400 14 0 0 1-38.900 0zM267 84h39a19.400 14 0 0 1-39 0z"/><path class="c-faixa" d="M72.900 84h38.800a19.400 14 0 0 1-38.800 0zM150.600 84h38.800a19.400 14 0 0 1-38.800 0zM228.300 84h38.700a19.400 14 0 0 1-38.700 0z"/>
-  <g class="c-lanterna"><path class="c-linha" d="M200 98v8"/><ellipse cx="200" cy="117" rx="9" ry="11"/><path class="c-linha" d="M200 128v7"/></g></svg>`;
-
 const botao = (txt, a, cls = '', extra = '') => `<button class="btn ${cls}" data-a="${a}" ${extra}>${txt}</button>`;
 const botaoSom = (a, rotulo, cls = '', extra = '') => `<button class="som ${cls}" data-a="${a}" ${extra} aria-label="${rotulo}">${ICO.som}</button>`;
 const doisSons = (id) => `<div class="dois-sons">${botao(`${ICO.som}normal`, 'frase', 'claro', `data-f="${id}"`)}${botao(`${ICO.som}devagar`, 'frase', 'claro', `data-f="${id}" data-lento="1"`)}</div>`;
+const gravacaoDe = (x) => `data-a="gravacao" data-s="${gravacoesDe(x.w || [x])}"`;
 
 /* ---------- Os passos ---------- */
 function montarPassosDaAula(aula) {
+  const t = aula.tom, papeis = aula.papeis;
   return [
     { t: 'abertura' },
-    ...aula.frases.flatMap((f) => [{ t: 'ouvir', f }, { t: 'entender', f }, { t: 'falar', f }]),
+    ...(aula.ouvirVezes ? [{ t: 'escutar' }] : []),
+    ...(aula.erro ? [{ t: 'erro' }] : []),
+    ...(papeis ? [{ t: 'dialogo' }] : []),
+    ...aula.frases.flatMap((f) => (f.numero ? [{ t: 'numero', f }] : [{ t: 'ouvir', f }, { t: 'entender', f }, { t: 'falar', f }])),
+    ...(aula.notas || []).map((x) => ({ t: 'nota', x })),
     { t: 'pratica', peso: aula.exercicios.length },
-    ...aula.tom.par.map((p) => ({ t: 'mostrar', p })),
-    { t: 'na-aula' },
-    { t: 'treino', peso: aula.tom.perguntas },
-    { t: 'dialogo' },
-    { t: 'papel', peso: aula.dialogo.length },
+    ...(aula.serie ? [{ t: 'serie' }] : []),
+    ...(papeis || []).map((nivel) => ({ t: 'papel', nivel, peso: aula.dialogo.length })),
+    ...(aula.rodadas || []).map((x) => ({ t: 'rodada', x, peso: 2 })),
+    ...(t.quatro ? [{ t: 'quatro' }] : []),
+    ...t.mostrar.map((p) => ({ t: 'mostrar', p })),
+    ...(t.naAula ? [{ t: 'na-aula' }] : []),
+    { t: 'treino', peso: t.perguntas },
+    ...(aula.dialogo && !papeis ? [{ t: 'dialogo' }, { t: 'papel', nivel: 0, peso: aula.dialogo.length }] : []),
+    ...(aula.n > 1 ? [{ t: 'revisao', peso: 3 }] : []),
     { t: 'fim' },
   ];
 }
-const frase = (id) => A.aula.frases.find((f) => f.id === id);
-const parte = (som) => A.aula.frases.flatMap((f) => f.partes).find((p) => p.som === som);
+const frase = (id) => ITENS[id];
 const baguncar = (l) => { const r = [...l]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
-function sequenciaDeTons(n) { // metade de cada, nunca três iguais seguidos
-  for (;;) { const s = baguncar(Array.from({ length: n }, (_, i) => i % 2)); if (!s.some((x, i) => i > 1 && x === s[i - 1] && x === s[i - 2])) return s; }
+// Cada pergunta é um código: par * 2 + qual dos dois toca. Equilibrado, e nunca o mesmo tom três vezes seguidas.
+function sequenciaDeTons({ pares, perguntas }) {
+  const tom = (c) => pares[c >> 1][c & 1].sil[0][1];
+  for (;;) {
+    let s = [];
+    while (s.length < perguntas) s.push(...baguncar(Array.from({ length: pares.length * 2 }, (_, i) => i)));
+    s = baguncar(s.slice(0, perguntas));
+    if (!s.some((c, i) => i > 1 && tom(c) === tom(s[i - 1]) && tom(c) === tom(s[i - 2]))) return s;
+  }
 }
 
 function abrirAula(n, doComeco) {
-  const aula = AULAS.find((a) => a.n === n), salvo = !doComeco && D.andamento[n];
+  const aula = AULAS.find((a) => a.n === n), salvo = !doComeco && D.andamento[n], tom = aula.tom;
   liberarSom();
-  A = { aula, passos: montarPassosDaAula(aula), i: 0, fila: aula.exercicios.map((_, i) => i), certas: 0, erradas: [], tom: sequenciaDeTons(aula.tom.perguntas), tomI: 0, linha: 0, q: null };
+  A = { aula, passos: montarPassosDaAula(aula), i: 0, fila: aula.exercicios.map((_, i) => i), certas: 0, erradas: [], tom: sequenciaDeTons(tom), tomI: 0, linha: 0, rev: null, q: null };
   if (salvo) {
     A.i = Math.min(salvo.i, A.passos.length - 2);
     const boa = salvo.fila?.filter((x) => aula.exercicios[x]);
     if (boa) A.fila = boa;
-    if (salvo.tom?.length === aula.tom.perguntas && salvo.tom.every((x) => aula.tom.par[x])) { A.tom = salvo.tom; A.tomI = Math.min(salvo.tomI, A.tom.length - 1); }
-    A.erradas = salvo.erradas; A.certas = Math.min(salvo.certas, aula.exercicios.length); A.linha = Math.min(salvo.linha, aula.dialogo.length);
+    if (salvo.tom?.length === tom.perguntas && salvo.tom.every((x) => tom.pares[x >> 1])) { A.tom = salvo.tom; A.tomI = Math.min(salvo.tomI, A.tom.length - 1); }
+    A.erradas = salvo.erradas; A.certas = Math.min(salvo.certas, aula.exercicios.length); A.linha = Math.min(salvo.linha, aula.dialogo?.length || 0); A.rev = salvo.rev;
   }
   if (history.state?.aula !== n) history.pushState({ aula: n }, '');
   document.body.classList.add('em-aula');
   mostrarPasso();
 }
 function guardarAndamento() {
-  D.andamento[A.aula.n] = { i: A.i, fila: A.fila, certas: A.certas, erradas: A.erradas, tom: A.tom, tomI: A.tomI, linha: A.linha };
+  D.andamento[A.aula.n] = { i: A.i, fila: A.fila, certas: A.certas, erradas: A.erradas, tom: A.tom, tomI: A.tomI, linha: A.linha, rev: A.rev };
   salvar();
 }
 function fecharAula() {
-  pararSom();
+  pararSom(); pararSerie(); pararGravacao();
   A = null;
   document.body.classList.remove('em-aula');
   desenhar(true);
@@ -94,12 +105,13 @@ function fracao() {
   if (p.t === 'papel') feito += A.linha;
   return Math.min(1, feito / total);
 }
+const moverBarra = () => { $('.progresso i').style.transform = `scaleX(${fracao()})`; };
 function tela(meio, pe, cls = '') {
   const app = $('#app');
   if (!app.querySelector('.aula')) app.innerHTML = `<div class="aula"><header class="aula-topo"><button class="so-ico" data-a="sair-aula" aria-label="Sair da aula">${ICO.x}</button><div class="progresso" role="progressbar" aria-label="Progresso da aula" aria-valuemin="0" aria-valuemax="100"><i></i></div></header><main class="palco"></main><footer class="pe"></footer></div>`;
-  const p = app.querySelector('.palco'), v = Math.round(100 * fracao());
-  app.querySelector('.progresso').setAttribute('aria-valuenow', v);
-  app.querySelector('.progresso i').style.transform = `scaleX(${v / 100})`;
+  const p = app.querySelector('.palco');
+  app.querySelector('.progresso').setAttribute('aria-valuenow', Math.round(100 * fracao()));
+  moverBarra();
   p.className = `palco ${cls}`;
   p.innerHTML = `<div class="entra">${meio}</div>`;
   p.scrollTop = 0;
@@ -107,9 +119,12 @@ function tela(meio, pe, cls = '') {
 }
 function pe_(html, cls = '') { const p = $('.pe'); p.className = `pe ${cls}`; p.innerHTML = html; }
 function avancar() {
-  pararSom();
+  pararSom(); pararSerie();
   A.i++; A.q = null;
-  if (A.passos[A.i].t === 'fim') return terminarAula();
+  const p = A.passos[A.i];
+  if (p.t === 'papel') A.linha = 0;
+  if (p.t === 'revisao') { A.rev = cardsDaRevisao(A.aula.n); if (!A.rev.length) return avancar(); }
+  if (p.t === 'fim') return terminarAula();
   guardarAndamento();
   mostrarPasso();
 }
@@ -136,201 +151,363 @@ function ouvirFrase(id, lento, b) {
   return tocarBotao(b, () => tocarFrase(id, lento, (dur) => { if (pin) pin.querySelectorAll('.curva').forEach((c) => tracar(c, dur)); }));
 }
 
+const comoSeFala = (f) => (f.fala || f.falaNota ? `<p class="rotulo">Como se fala</p>${f.fala ? `<p class="fala">"${f.fala}"</p>` : ''}${f.falaNota ? `<p class="${f.fala ? 'texto suave' : 'fala nota'}">${maiuscula(f.falaNota)}</p>` : ''}` : '');
+const JA_FALEI = 'Já falei em voz alta';
+
 const TELA_PASSO = {
   abertura() {
     const a = A.aula;
-    tela(`${CENA_LOJA}<p class="rotulo">Aula ${a.n}</p><h1>${a.titulo}</h1><p class="texto"><b>Cena:</b> ${a.cena}</p><p class="texto"><b>No fim tu consegue:</b> ${a.fim}</p>`, botao('Começar', 'avancar', 'forte'), 'abertura');
+    tela(`${cena(a.n)}<p class="rotulo">Aula ${a.n}</p><h1>${a.titulo}</h1><p class="texto"><b>Cena:</b> ${a.cena}</p>${a.fim ? `<p class="texto"><b>No fim tu consegue:</b> ${a.fim}</p>` : ''}`, botao('Começar', 'avancar', 'forte'), 'abertura');
   },
   ouvir({ f }) {
-    tela(`${pinyin(f, 'enorme toca')}<p class="traducao">${f.pt}</p><p class="hanzi" lang="zh-CN">${f.h}</p>${botaoSom('frase', 'Ouvir', 'grande', `data-f="${f.id}"`)}`, botao('Continuar', 'avancar', 'forte'), 'centro');
+    tela(`${pinyin(f, 'toca')}<p class="traducao">${f.pt}</p><p class="hanzi" lang="zh-CN">${f.h}</p>${botaoSom('frase', 'Ouvir', 'grande', `data-f="${f.id}"`)}`, botao('Continuar', 'avancar', 'forte'), 'centro');
     ouvirFrase(f.id, false, $('.som.grande'));
   },
   entender({ f }) {
     tela(`<div class="cabeca">${pinyin(f, 'media')}<p class="traducao">${f.pt}</p></div>
-      <div class="partes">${f.partes.map((p) => `<button class="parte" data-a="gravacao" data-s="${p.som}">${silaba(p.s)}<span class="igual">${p.pt}</span>${ICO.som}</button>`).join('')}</div>
+      <div class="partes">${f.partes.map((p) => `<button class="parte" ${gravacaoDe(p)}><span class="lado-a">${p.w.map((x) => palavraCom(x, true)).join('')}</span><span class="igual">${p.pt}</span>${ICO.som}</button>`).join('')}</div>
       <div class="sacada"><h2>Sacada</h2><p>${maiuscula(f.sacada)}</p></div>
       ${f.detalhe ? `<div class="detalhe"><h2>Detalhe do som</h2><p>${maiuscula(f.detalhe)}</p></div>` : ''}`, botao('Continuar', 'avancar', 'forte'));
   },
   falar({ f }) {
-    tela(`${pinyin(f, 'media toca')}<p class="rotulo">Como se fala</p><p class="fala">"${f.fala}"</p>${f.falaNota ? `<p class="texto suave">${f.falaNota}</p>` : ''}${doisSons(f.id)}`, botao('Já falei em voz alta', 'avancar', 'forte'), 'centro');
+    tela(`${pinyin(f, 'media toca')}${comoSeFala(f)}${doisSons(f.id)}`, botao(JA_FALEI, 'avancar', 'forte'), 'centro');
+  },
+  numero({ f }) {
+    tela(`<p class="algarismo">${f.pt}</p>${pinyin(f, 'toca')}<p class="hanzi" lang="zh-CN">${f.h}</p>${comoSeFala(f)}${doisSons(f.id)}`, botao(JA_FALEI, 'avancar', 'forte'), 'centro');
+    ouvirFrase(f.id, false, $('.dois-sons .btn'));
+  },
+  nota({ x }) {
+    tela(`<div class="mostra">${x.mostra.map((id) => { const f = frase(id); return `<button class="exemplo" data-a="frase" data-f="${id}"><span class="hanzi-grande" lang="zh-CN">${f.h}</span>${palavraCom(f.w[0])}${ICO.som}</button>`; }).join('')}</div><div class="sacada"><h2>${x.titulo}</h2><p>${x.texto}</p></div>`, botao('Continuar', 'avancar', 'forte'), 'centro');
+  },
+  erro() {
+    const { texto, certo, errado } = A.aula.erro, linha = (id, cls) => { const f = frase(id); return `<button class="parte ${cls}" data-a="frase" data-f="${id}"><span class="igual"><b>${colorido(f)}</b><br>${f.pt}</span>${ICO.som}</button>`; };
+    tela(`<h1 class="media">Erro comum</h1><p class="texto">${maiuscula(texto)}</p><div class="partes">${linha(certo, 'boa')}${linha(errado, 'ruim')}</div>`, botao('Continuar', 'avancar', 'forte'), 'centro');
+  },
+  escutar() {
+    tela(`<h1 class="media">${A.aula.titulo.replace('Revisão, t', 'T')}</h1><div class="conversa"></div>`, `${botao(`${ICO.som}Ouvir de novo`, 'escutar', 'claro')}${botao('Continuar', 'avancar', 'forte')}`);
+    tocarLinhas(A.aula.apresentacao.map((l) => ({ ...l, q: 'Dário' })), A.aula.ouvirVezes);
   },
   pratica() {
     if (!A.fila.length) return avancar();
     const x = A.aula.exercicios[A.fila[0]];
-    A.q = { x, sel: null, montada: [], respondida: false, op: baguncar(x.op || x.pecas) };
+    A.q = { x, sel: null, montada: [], respondida: false, op: [] };
     TELA_EX[x.t](x);
   },
+  quatro() {
+    const { quatro } = A.aula.tom;
+    tela(`<div class="tons lado-a-lado">${quatro.map((p) => { const t = p.sil[0][1]; return `<button class="tom t${t}" ${gravacaoDe(p)}>${curva(t)}<b>${p.sil[0][0]}</b><span>${TONS[t].faz}</span></button>`; }).join('')}</div><div class="pontos" aria-hidden="true"><i></i><i></i><i></i></div>`,
+      `${botao(`${ICO.som}Ouvir de novo`, 'quatro-tons', 'claro')}${botao('Continuar', 'avancar', 'forte')}`, 'centro');
+    mostrarQuatro();
+  },
   mostrar({ p }) {
-    const [, t] = p.s;
-    tela(`<div class="quadro t${t}">${curva(t)}</div><p class="pinyin enorme so"><b class="t${t}">${p.s[0]}</b></p><p class="texto">${TONS[t].texto}</p><div class="pontos" aria-hidden="true"><i></i><i></i><i></i></div>`,
+    const [txt, t] = p.sil[0];
+    tela(`<div class="quadro t${t}">${curva(t)}</div><p class="pinyin enorme so"><b class="t${t}">${txt}</b></p><p class="texto">${TONS[t].texto}</p><div class="pontos" aria-hidden="true"><i></i><i></i><i></i></div>`,
       `${botao(`${ICO.som}Ouvir de novo`, 'mostrar-tom', 'claro')}${botao('Continuar', 'avancar', 'forte')}`, 'centro');
     mostrarTom();
   },
   'na-aula'() {
     const { exemplos, naAula } = A.aula.tom;
-    tela(`<h1 class="media">${naAula}</h1><div class="exemplos">${exemplos.map((p) => `<button class="exemplo" data-a="gravacao" data-s="${p.som}">${silaba(p.s)}${ICO.som}</button>`).join('')}</div>`, botao('Continuar', 'avancar', 'forte'), 'centro');
+    tela(`<h1 class="media">${naAula}</h1><div class="exemplos">${exemplos.map((p) => `<button class="exemplo" ${gravacaoDe(p)}>${palavraCom(p)}${ICO.som}</button>`).join('')}</div>`, botao('Continuar', 'avancar', 'forte'), 'centro');
   },
   treino() {
-    const { par } = A.aula.tom;
-    A.q = { certa: A.tom[A.tomI], respondida: false };
+    const { pares, soDesenho, rotulos } = A.aula.tom, c = A.tom[A.tomI], par = pares[c >> 1];
+    A.q = { par, certa: c & 1, respondida: false };
     tela(`<h1 class="media">Qual tu ouviu?</h1>${botaoSom('ouvir-tom', 'Ouvir de novo', 'grande')}<p class="veredito" role="status"></p>
-      <div class="tons">${par.map((p, k) => `<button class="tom t${p.s[1]}" data-a="tom" data-k="${k}">${curva(p.s[1])}<b>${p.s[0]}</b><span>${TONS[p.s[1]].faz}</span></button>`).join('')}</div>`, '', 'centro treino');
+      <div class="tons">${par.map((p, k) => { const [txt, t] = p.sil[0]; return `<button class="tom t${t}" data-a="tom" data-k="${k}">${curva(t)}${soDesenho ? '' : `<b>${txt}</b>`}<span>${rotulos ? rotulos[k] : TONS[t].faz}</span></button>`; }).join('')}</div>`, '', 'centro treino');
     ouvirTomDaVez();
   },
   dialogo() {
-    tela(`<h1 class="media">Na lojinha</h1><div class="conversa"></div>`, `${botao(`${ICO.som}Ouvir de novo`, 'dialogo', 'claro')}${botao('Continuar', 'avancar', 'forte')}`);
-    tocarDialogo();
+    tela(`<h1 class="media">${A.aula.lugar || 'Diálogo'}</h1><div class="conversa"></div>`, `${botao(`${ICO.som}Ouvir de novo`, 'dialogo', 'claro')}${botao('Continuar', 'avancar', 'forte')}`);
+    tocarLinhas(A.aula.dialogo);
   },
-  papel() {
-    tela(`<h1 class="media">Agora tu é o Dário</h1><div class="conversa">${A.aula.dialogo.slice(0, A.linha).map((l) => balao(l)).join('')}</div>`, '');
+  papel({ nivel }) {
+    tela(`<h1 class="media">${['Agora tu é o Dário', 'Só com a tradução', 'Agora sem nada'][nivel]}</h1><div class="conversa">${A.aula.dialogo.slice(0, A.linha).map((l) => balao(l)).join('')}</div>`, '');
     vezNoPapel();
+  },
+  serie() {
+    tela(`<h1 class="media">Conta 5 repetições</h1><div class="ritmo"><b>&nbsp;</b></div><div class="pontos">${A.aula.serie.map(() => '<i></i>').join('')}</div>`, botao('Começar a série', 'serie', 'forte'), 'centro');
+  },
+  rodada({ x }) {
+    const l = A.aula.apresentacao, nivel = x.nivel;
+    A.q = { blob: null };
+    const linhas = nivel === 3 ? `<div class="mic">${ICO.mic}</div>` : `<div class="roteiro">${l.map((y) => `<button class="fala-linha" data-a="frase" data-f="${y.id}">${nivel < 2 ? `<b>${colorido(y)}</b>` : `<b>${y.pt}</b>`}${nivel === 0 ? `<span>${y.pt}</span>` : ''}</button>`).join('')}</div>`;
+    tela(`<h1 class="media">${['Fala tudo em voz alta', 'Lendo o pinyin', 'Vendo só o português', 'Sem nada'][nivel]}</h1>${linhas}<p class="tempo" role="timer"></p>`, '', nivel === 3 ? 'centro' : '');
+    peDaRodada();
+  },
+  revisao() {
+    if (!A.rev?.length) return avancar();
+    const f = frase(A.rev[0]);
+    A.q = { f };
+    tela(`<h1 class="media">Revisão</h1><button class="card" data-a="virar" aria-live="polite"><span class="frente"><b>${f.pt}</b></span><span class="verso">${pinyin(f)}<span class="traducao">${f.pt}</span><span class="hanzi" lang="zh-CN">${f.h}</span></span></button>`, botao('Virar', 'virar', 'forte'), 'revisao');
   },
 };
 
 /* ---------- Prática ---------- */
-const opcoes = (html) => `<div class="opcoes" role="group">${html}</div>`;
+const opcoes = (html, cls = '') => `<div class="opcoes ${cls}" role="group">${html}</div>`;
 const conferirBtn = (ligado) => botao('Conferir', 'conferir', 'forte', ligado ? '' : 'disabled');
+const pecasDe = (f) => (f.w.length > 1 ? f.w : f.w[0].sil.map(([s]) => palavra(s)));
+const minuscula = (x) => (x.nome ? x : { ...x, sil: x.sil.map(([s, t]) => [s.toLowerCase(), t]) });
 const TELA_EX = {
   ouvir(x) {
-    tela(`<h1 class="media">O que tu ouviu?</h1>${doisSons(x.f)}${opcoes(A.q.op.map((id) => `<button class="opcao" data-a="opcao" data-v="${id}">${frase(id).pt}</button>`).join(''))}`, conferirBtn(), 'exercicio');
+    const op = baguncar(x.op), curtas = op.every((id) => frase(id).pt.length < 3);
+    tela(`<h1 class="media">O que tu ouviu?</h1>${doisSons(x.f)}${opcoes(op.map((id) => `<button class="opcao" data-a="opcao" data-v="${id}">${maiuscula(frase(id).pt)}</button>`).join(''), curtas ? 'numeros-op' : '')}`, conferirBtn(), 'exercicio');
     ouvirFrase(x.f, false, $('.dois-sons .btn'));
   },
   audio(x) {
-    tela(`<h1 class="media">Qual som é "${frase(x.f).pt}"?</h1>${opcoes(A.q.op.map((id, i) => `<button class="opcao de-som" data-a="opcao" data-v="${id}" data-toca="1" aria-label="Som ${i + 1}">${ICO.som}<span class="ondas" aria-hidden="true">${[10, 18, 26, 16, 22, 12, 20, 14, 8].map((h) => `<i style="height:${h}px"></i>`).join('')}</span><span class="revela"></span></button>`).join(''))}`, conferirBtn(), 'exercicio so-som');
+    tela(`<h1 class="media">Qual som é "${frase(x.f).pt}"?</h1>${opcoes(baguncar(x.op).map((id, i) => `<button class="opcao de-som" data-a="opcao" data-v="${id}" data-toca="1" aria-label="Som ${i + 1}">${ICO.som}<span class="ondas" aria-hidden="true">${[10, 18, 26, 16, 22, 12, 20, 14, 8].map((h) => `<i style="height:${h}px"></i>`).join('')}</span><span class="revela"></span></button>`).join(''))}`, conferirBtn(), 'exercicio so-som');
   },
   montar(x) {
-    tela(`<h1 class="media">Monta "${frase(x.f).pt}"</h1><div class="montagem" aria-live="polite"></div><div class="pecas ${A.q.op.length === 4 ? "duas" : ""}">${A.q.op.map((s) => `<button class="peca" data-a="peca" data-s="${s}">${silaba(parte(s).s)}</button>`).join('')}</div>`, conferirBtn(), 'exercicio');
+    const f = frase(x.f), certas = pecasDe(f).map(minuscula);
+    A.q.certas = certas; A.q.op = baguncar([...certas, ...x.mais.map((p) => palavra(p))]);
+    tela(`<h1 class="media">Monta "${f.pt}"</h1><div class="montagem" aria-live="polite"></div><div class="pecas ${A.q.op.length === 4 && certas.length < 4 ? 'duas' : ''}">${A.q.op.map((p, i) => `<button class="peca ${semPonto(p).length > 7 ? 'comprida' : ''}" data-a="peca" data-i="${i}">${palavraCom(p)}</button>`).join('')}</div>`, conferirBtn(), `exercicio ${A.q.op.length > 4 ? 'muitas' : ''}`);
     desenharMontagem();
   },
+  falta(x) {
+    const f = frase(x.f), certa = palavra(x.certa).k;
+    tela(`<h1 class="media">Completa "${f.pt}"</h1><p class="com-falta" lang="zh-Latn-pinyin">${f.w.map((p) => (p.k === certa ? `<span class="lacuna-palavra" id="lacuna">&nbsp;</span>${p.pont}` : colorirPalavra(p) + p.pont)).join(' ')}</p>${opcoes(baguncar(x.op).map((p) => { const w = palavra(p); return `<button class="opcao" data-a="opcao" data-v="${w.k}" data-s="${gravacoesDe([w])}"><span>${colorirPalavra(w)}</span></button>`; }).join(''))}`, conferirBtn(), 'exercicio');
+  },
   dialogo(x) {
-    const d = A.aula.dialogo, l = d[x.linha];
-    tela(`<h1 class="media">O que o ${l.q} responde?</h1><div class="conversa curta">${d.slice(Math.max(0, x.linha - 1), x.linha).map((y) => balao(y)).join('')}<div class="balao eu vazio"><p class="quem">${l.q}</p><p class="bpy" id="lacuna">&nbsp;</p></div></div>
-      ${opcoes(A.q.op.map((id) => `<button class="opcao" data-a="opcao" data-v="${id}" data-toca="1" data-lacuna="1"><span>${colorido(frase(id))}</span></button>`).join(''))}`, conferirBtn(), 'exercicio');
+    const d = A.aula.dialogo, l = d[x.linha], antes = d[x.linha - 1];
+    tela(`<h1 class="media">O que o ${l.q} ${antes ? 'responde' : 'fala'}?</h1><div class="conversa curta">${antes ? balao(antes) : ''}<div class="balao eu vazio"><p class="quem">${l.q}</p><p class="bpy" id="lacuna">&nbsp;</p>${antes ? '' : `<p class="bpt">${l.pt}</p>`}</div></div>
+      ${opcoes(baguncar(x.op).map((id) => `<button class="opcao de-fala" data-a="opcao" data-v="${id}" data-toca="1" data-lacuna="1"><span>${colorido(frase(id))}</span></button>`).join(''))}`, conferirBtn(), 'exercicio');
+  },
+  ordem(x) {
+    tela(`<h1 class="media">Põe na ordem</h1>${opcoes(baguncar(x.lista).map((id) => { const f = frase(id); return `<button class="opcao de-ordem" data-a="ordenar" data-v="${id}"><span class="vez-n"></span><span><b>${colorido(f)}</b><small>${f.pt}</small></span></button>`; }).join(''))}`, conferirBtn(), 'exercicio');
   },
 };
 function desenharMontagem() {
-  const { x, montada } = A.q, vagas = frase(x.f).partes.length;
-  $('.montagem').innerHTML = Array.from({ length: Math.max(vagas, montada.length) }, (_, i) => (montada[i] ? `<button class="peca posta" data-a="tirar-peca" data-i="${i}" ${A.q.respondida ? 'disabled' : ''}>${silaba(parte(montada[i]).s)}</button>` : '<span class="vaga"></span>')).join('');
-  for (const b of document.querySelectorAll('.pecas .peca')) b.disabled = montada.includes(b.dataset.s) || montada.length >= vagas || A.q.respondida;
-  if (!A.q.respondida) pe_(conferirBtn(montada.length === vagas));
+  const { certas, op, montada, respondida } = A.q, vagas = certas.length;
+  $('.montagem').innerHTML = Array.from({ length: vagas }, (_, i) => (montada[i] !== undefined ? `<button class="peca posta ${semPonto(op[montada[i]]).length > 7 ? 'comprida' : ''}" data-a="tirar-peca" data-i="${i}" ${respondida ? 'disabled' : ''}>${palavraCom(op[montada[i]])}</button>` : '<span class="vaga"></span>')).join('');
+  for (const b of document.querySelectorAll('.pecas .peca')) b.disabled = montada.includes(+b.dataset.i) || montada.length >= vagas || respondida;
+  if (!respondida) pe_(conferirBtn(montada.length === vagas));
 }
+function ordenar(b) {
+  const q = A.q, id = b.dataset.v;
+  if (q.respondida) return ouvirFrase(id, false, b);
+  if (q.montada.includes(id)) q.montada = q.montada.filter((x) => x !== id); else { q.montada.push(id); ouvirFrase(id, false, b); }
+  numerar(q.montada);
+  pe_(conferirBtn(q.montada.length === q.x.lista.length));
+}
+function numerar(lista) { for (const o of document.querySelectorAll('.de-ordem')) { const i = lista.indexOf(o.dataset.v); o.setAttribute('aria-pressed', i >= 0); o.querySelector('.vez-n').textContent = i < 0 ? '' : i + 1; } }
 function escolherOpcao(b) {
-  const q = A.q;
-  if (q.respondida) { if (b.dataset.toca) ouvirFrase(b.dataset.v, false, b); return; }
-  q.sel = b.dataset.v;
+  const q = A.q, { v, toca, s, lacuna } = b.dataset, soar = () => { if (toca) ouvirFrase(v, false, b); else if (s) tocarBotao(b, () => tocarGravacao(s)); };
+  if (q.respondida) return soar();
+  q.sel = v;
   for (const o of document.querySelectorAll('.opcao')) o.setAttribute('aria-pressed', o === b);
-  if (b.dataset.lacuna) $('#lacuna').innerHTML = colorido(frase(q.sel), true);
-  if (b.dataset.toca) ouvirFrase(q.sel, false, b);
+  if (lacuna) $('#lacuna').innerHTML = colorido(frase(v)); else if (s) $('#lacuna').innerHTML = b.innerHTML;
+  soar();
   pe_(conferirBtn(true));
 }
-// Uma linha com a diferença entre o que ele escolheu e a resposta. Só usa os significados da aula.
+// Uma linha com a diferença entre o que ele escolheu e a resposta. Só usa os significados das aulas.
+const significa = (k, txt) => (k === 'ma0' ? `${maiuscula(txt)} ${GLOSSARIO[k]}.` : `${maiuscula(txt)} é "${GLOSSARIO[k]}".`);
 function diferenca(q) {
-  const certa = frase(q.x.f);
-  if (q.x.t !== 'montar') { const outra = frase(q.sel); return `${maiuscula(escrito(outra))} é "${outra.pt}". ${maiuscula(escrito(certa))} é "${certa.pt}".`; }
-  const ordem = certa.partes.map((p) => p.som), intruso = q.montada.find((s) => !ordem.includes(s));
-  if (!intruso) return `Primeiro ${certa.partes[0].s[0]}, depois ${certa.partes[1].s[0]}.`;
-  const faltou = parte(ordem.find((s) => !q.montada.includes(s))), sobra = parte(intruso);
-  return `${maiuscula(sobra.s[0])} é "${sobra.pt}". ${maiuscula(faltou.s[0])} é "${faltou.pt}".`;
+  const x = q.x, certa = frase(x.f);
+  if (x.t === 'falta') {
+    const c = palavra(x.certa), o = palavra(x.op.find((p) => palavra(p).k === q.sel));
+    return GLOSSARIO[c.k] && GLOSSARIO[o.k] ? `${significa(o.k, semPonto(o))} ${significa(c.k, semPonto(c))}` : `Aqui vai ${semPonto(c)}.`;
+  }
+  if (x.t === 'montar' || x.t === 'ordem') {
+    const nome = x.t === 'ordem' ? (id) => `"${frase(id).pt.replace(/\.$/, '')}"` : (p) => semPonto(p), certas = q.certas || x.lista, postas = q.certas ? q.montada.map((i) => q.op[i]) : q.montada, igual = (a, b) => (q.certas ? a.k === b.k : a === b);
+    const sobra = q.certas && postas.find((p) => !certas.some((c) => c.k === p.k)), faltou = sobra && certas.find((c) => !postas.some((p) => p.k === c.k));
+    if (sobra && GLOSSARIO[sobra.k] && GLOSSARIO[faltou.k]) return `${significa(sobra.k, semPonto(sobra))} ${significa(faltou.k, semPonto(faltou))}`;
+    const i = certas.findIndex((c, k) => !igual(c, postas[k]));
+    return i ? `Depois de ${nome(certas[i - 1])} vem ${nome(certas[i])}.` : `Primeiro ${nome(certas[0])}, depois ${nome(certas[1])}.`;
+  }
+  const outra = frase(q.sel);
+  return outra.linha || certa.linha ? `Esse é "${outra.pt}" O certo é "${certa.pt}"`.replace(/([^.!?])" O/, '$1". O') : `${maiuscula(escrito(outra))} é "${outra.pt}". ${maiuscula(escrito(certa))} é "${certa.pt}".`;
 }
 async function conferirResposta() {
-  const q = A.q, x = q.x, certa = frase(x.f);
-  if (!q || q.respondida) return;
+  const q = A.q, x = q?.x;
+  if (!x || q.respondida) return;
   q.respondida = true;
-  const acertou = x.t === 'montar' ? q.montada.join() === certa.partes.map((p) => p.som).join() : q.sel === x.f;
+  const certa = frase(x.f), resposta = x.t === 'falta' ? palavra(x.certa).k : x.f;
+  const acertou = x.t === 'montar' ? q.montada.map((i) => q.op[i].k).join() === q.certas.map((p) => p.k).join() : x.t === 'ordem' ? q.montada.join() === x.lista.join() : q.sel === resposta;
   for (const o of document.querySelectorAll('.opcao')) {
-    if (o.dataset.v === x.f) o.classList.add('certa'); else if (o.dataset.v === q.sel) o.classList.add('outra');
+    if (x.t === 'ordem') { o.classList.add(x.lista.indexOf(o.dataset.v) === q.montada.indexOf(o.dataset.v) ? 'certa' : 'outra'); continue; }
+    if (o.dataset.v === resposta) o.classList.add('certa'); else if (o.dataset.v === q.sel) o.classList.add('outra');
     const r = o.querySelector('.revela'); if (r) r.innerHTML = colorido(frase(o.dataset.v));
-    if (!o.dataset.toca) o.disabled = true;
+    if (!o.dataset.toca && !o.dataset.s) o.disabled = true;
   }
+  if (x.t === 'ordem') numerar(x.lista);
   if (x.t === 'montar') { desenharMontagem(); $('.montagem').classList.add(acertou ? 'certa' : 'outra'); }
-  if (x.t === 'dialogo' && !acertou) $('#lacuna').innerHTML = colorido(certa, true);
+  if (x.t === 'dialogo' && !acertou) $('#lacuna').innerHTML = colorido(certa);
+  if (x.t === 'falta' && !acertou) $('#lacuna').innerHTML = colorirPalavra(palavra(x.certa));
   // conta só a primeira tentativa de cada exercício; o que errou volta no fim
   const id = A.fila.shift();
   if (!acertou) { A.fila.push(id); if (!A.erradas.includes(id)) A.erradas.push(id); } else if (!A.erradas.includes(id)) A.certas++;
   guardarAndamento();
-  $('.progresso i').style.transform = `scaleX(${fracao()})`;
+  moverBarra();
   tocarEfeito(acertou ? 'certo' : 'erro');
-  pe_(`<div class="retorno" role="status"><p class="r-titulo">${acertou ? `${ICO.ok}Isso!` : `<span>É ${colorido(certa)}</span>`}</p><p>${acertou ? `${maiuscula(escrito(certa))} é "${certa.pt}".` : esc(diferenca(q))}</p></div>${botao('Continuar', 'avancar-pratica', 'forte')}`, acertou ? 'certo' : 'quase');
-  if (await espera(450) && A?.q === q) tocarFrase(x.f);
+  const titulo = acertou ? `${ICO.ok}Isso!` : x.t === 'ordem' ? 'A ordem é esta' : `<span>É ${colorido(certa)}</span>`;
+  const texto = !acertou ? esc(diferenca(q)) : !certa ? '' : certa.linha ? esc(certa.pt) : `${maiuscula(escrito(certa))} é "${certa.pt}".`;
+  pe_(`<div class="retorno" role="status"><p class="r-titulo ${titulo.length > 260 ? 'comprido' : ''}">${titulo}</p>${texto ? `<p>${texto}</p>` : ''}</div>${botao('Continuar', 'avancar-pratica', 'forte')}`, acertou ? 'certo' : 'quase');
+  if (certa && await espera(450) && A?.q === q) tocarFrase(x.f);
 }
 function avancarPratica() { pararSom(); if (A.fila.length) TELA_PASSO.pratica(); else avancar(); }
 
 /* ---------- Tons ---------- */
 async function mostrarTom() { // 3 vezes, com o desenho traçado junto
-  const p = A.passos[A.i].p, pts = document.querySelectorAll('.pontos i');
+  const som = gravacoesDe([A.passos[A.i].p]), pts = document.querySelectorAll('.pontos i');
   pts.forEach((i) => i.classList.remove('feito'));
   for (let k = 0; k < 3; k++) {
-    if (!(await tocarGravacao(p.som, { aoTocar: (d) => { tracar($('.quadro .curva'), d); pts[k]?.classList.add('feito'); } }))) return;
+    if (!(await tocarGravacao(som, { aoTocar: (d) => { tracar($('.quadro .curva'), d); pts[k]?.classList.add('feito'); } }))) return;
     if (!(await espera(550))) return;
   }
 }
-const somDoPar = (k) => A.aula.tom.par[k].som;
+async function mostrarQuatro() { // os quatro lado a lado, 3 voltas
+  const bs = [...document.querySelectorAll('.tom')], pts = document.querySelectorAll('.pontos i');
+  pts.forEach((i) => i.classList.remove('feito'));
+  for (let k = 0; k < 3; k++) {
+    pts[k].classList.add('feito');
+    for (const b of bs) if (!(await tocarBotao(b, () => tocarGravacao(b.dataset.s, { aoTocar: (d) => tracar(b.querySelector('.curva'), d) }))) || !(await espera(350))) return;
+  }
+}
+const somDoPar = (k) => gravacoesDe([A.q.par[k]]);
 const ouvirTomDaVez = () => tocarBotao($('.som.grande'), () => tocarGravacao(somDoPar(A.q.certa)));
 async function escolherTom(k) {
   const q = A.q, bs = [...document.querySelectorAll('.tom')];
   const tocarUm = (i) => tocarBotao(bs[i], () => tocarGravacao(somDoPar(i), { aoTocar: (d) => tracar(bs[i].querySelector('.curva'), d) }));
   if (q.respondida) return tocarUm(k); // depois de responder, cada botão toca o seu
   q.respondida = true;
-  const acertou = k === q.certa, tomCerto = A.aula.tom.par[q.certa].s[1], semana = `${segundaDe(iso())}|${APARELHO}`;
+  const acertou = k === q.certa, ouve = (i) => TONS[q.par[i].sil[0][1]].ouve, semana = `${segundaDe(iso())}|${APARELHO}`;
   const o = (D.ouvido[semana] ??= [0, 0]); o[1]++; if (acertou) o[0]++;
   bs[q.certa].classList.add('certa'); if (!acertou) bs[k].classList.add('outra');
   const v = $('.veredito');
-  v.innerHTML = acertou ? 'Isso!' : tomCerto === 4 ? 'Esse cai, o outro fica reto.' : 'Esse fica reto, o outro cai.';
+  v.innerHTML = acertou ? 'Isso!' : `Esse ${ouve(q.certa)}, o outro ${ouve(1 - q.certa)}.`;
   v.classList.add('ver');
   A.tomI++;
   const ultima = A.tomI >= A.tom.length;
   if (ultima) { A.tomI = A.tom.length - 1; } // se sair agora, volta na última pergunta
   guardarAndamento();
   pe_(botao('Continuar', ultima ? 'avancar' : 'proximo-tom', 'forte'));
-  $('.progresso i').style.transform = `scaleX(${fracao()})`;
+  moverBarra();
   tocarEfeito(acertou ? 'certo' : 'erro');
   if (acertou) return;
   if (!(await espera(500))) return;
   if (!(await tocarUm(q.certa)) || !(await espera(350))) return;
-  await tocarUm(q.certa ? 0 : 1);
+  await tocarUm(1 - q.certa);
 }
 
 /* ---------- Diálogo ---------- */
-function balao(l, cls = '') {
-  return `<button class="balao ${l.q === 'Dário' ? 'eu' : ''} ${cls}" data-a="frase" data-f="${l.f}"><span class="quem">${l.q}</span><span class="bpy">${colorido(frase(l.f), true)}</span><span class="bpt">${l.pt} <span class="bh" lang="zh-CN">${l.h}</span></span></button>`;
+// nivel 0: tudo · 1: só a tradução · 2: nada
+function balao(l, cls = '', nivel = 0) {
+  const dentro = nivel === 0 ? `<span class="bpy">${colorido(l)}</span><span class="bpt">${l.pt} ${l.rapida ? '' : `<span class="bh" lang="zh-CN">${l.h}</span>`}</span>` : nivel === 1 ? `<span class="bpy pt">${l.pt}</span>` : '<span class="bpy">…</span>';
+  return `<button class="balao ${l.q === 'Dário' ? 'eu' : ''} ${cls}" data-a="frase" data-f="${l.id}" ${nivel ? 'disabled' : ''}><span class="quem">${l.q}</span>${dentro}</button>${l.nota && !nivel ? `<p class="nota-fala">${l.nota}</p>` : ''}`;
 }
-function porBalao(l, cls) {
+function porBalao(l, cls, nivel) {
   const c = $('.conversa');
-  c.insertAdjacentHTML('beforeend', balao(l, `novo ${cls || ''}`));
+  c.insertAdjacentHTML('beforeend', balao(l, `novo ${cls || ''}`, nivel));
   const p = $('.palco'); p.scrollTo({ top: p.scrollHeight, behavior: 'smooth' });
-  return c.lastElementChild;
+  return [...c.querySelectorAll('.balao')].at(-1);
 }
-async function tocarDialogo() {
+async function tocarLinhas(linhas, vezes = 1) {
   pararSom();
-  $('.conversa').innerHTML = '';
   if (!(await espera(250))) return;
-  for (const l of A.aula.dialogo) {
-    const b = porBalao(l);
-    if (!(await tocarBotao(b, () => tocarFrase(l.f))) || !(await espera(450))) return;
+  for (let v = 0; v < vezes; v++) {
+    if (v && !(await espera(700))) return;
+    $('.conversa').innerHTML = '';
+    for (const l of linhas) {
+      const b = porBalao(l);
+      if (!(await tocarBotao(b, () => tocarFrase(l.id))) || !(await espera(450))) return;
+    }
   }
 }
 async function vezNoPapel() {
-  const d = A.aula.dialogo;
+  const d = A.aula.dialogo, nivel = A.passos[A.i].nivel;
   while (A && A.linha < d.length && d[A.linha].q !== 'Dário') {
-    pe_(botao('Já falei em voz alta', 'falei', 'forte', 'disabled'));
+    pe_(botao(JA_FALEI, 'falei', 'forte', 'disabled'));
     if (!(await espera(300))) return;
-    const b = porBalao(d[A.linha]);
-    if (!(await tocarBotao(b, () => tocarFrase(d[A.linha].f)))) return;
+    const l = d[A.linha], b = porBalao(l);
+    if (!(await tocarBotao(b, () => tocarFrase(l.id)))) return;
     A.linha++; guardarAndamento();
   }
   if (!A) return;
   if (A.linha >= d.length) return pe_(botao('Continuar', 'avancar', 'forte'));
-  porBalao(d[A.linha], 'vez');
-  pe_(botao('Já falei em voz alta', 'falei', 'forte'));
+  porBalao(d[A.linha], 'vez', nivel);
+  pe_(botao(JA_FALEI, 'falei', 'forte'));
 }
 async function jaFalei() { // agora ele ouve a própria fala, para comparar
   const l = A.aula.dialogo[A.linha], b = $('.balao.vez');
   if (!b) return;
-  b.classList.remove('vez');
+  b.outerHTML = balao(l);
+  const novo = [...document.querySelectorAll('.balao')].at(-1);
   A.linha++; guardarAndamento();
-  $('.progresso i').style.transform = `scaleX(${fracao()})`;
-  pe_(botao('Já falei em voz alta', 'falei', 'forte', 'disabled'));
-  if (await tocarBotao(b, () => tocarFrase(l.f))) vezNoPapel();
+  moverBarra();
+  pe_(botao(JA_FALEI, 'falei', 'forte', 'disabled'));
+  if (await tocarBotao(novo, () => tocarFrase(l.id))) vezNoPapel();
+}
+
+/* ---------- Série contada no ritmo (uma com a voz, uma só com a batida) ---------- */
+let relogioSerie = null;
+function pararSerie() { clearTimeout(relogioSerie); relogioSerie = null; }
+function fazerSerie() {
+  pararSerie(); pararSom();
+  const ids = A.aula.serie, titulo = $('.palco h1'), meio = $('.ritmo'), pts = document.querySelectorAll('.pontos i');
+  pe_(botao('Continuar', 'avancar', 'forte', 'disabled'));
+  let k = 0;
+  const bater = () => {
+    const volta = Math.floor(k / ids.length), i = k % ids.length;
+    if (volta > 1) { titulo.textContent = 'Série feita'; return pe_(`${botao('De novo', 'serie', 'claro')}${botao('Continuar', 'avancar', 'forte')}`); }
+    const f = frase(ids[i]);
+    if (!i) { titulo.textContent = volta ? 'Agora só tu' : 'Junto com a voz'; pts.forEach((p) => p.classList.remove('feito')); }
+    pts[i].classList.add('feito');
+    meio.innerHTML = `<b>${volta ? f.pt : colorido(f)}</b>`;
+    meio.classList.remove('bate'); void meio.offsetWidth; meio.classList.add('bate');
+    if (volta) { tocarEfeito('batida'); navigator.vibrate?.(20); } else tocarFrase(f.id);
+    k++;
+    relogioSerie = setTimeout(bater, k % ids.length ? 1700 : 2600);
+  };
+  bater();
+}
+
+/* ---------- Falar tudo, gravando ---------- */
+let relogioTempo = null;
+function peDaRodada() {
+  const { x } = A.passos[A.i], q = A.q;
+  clearInterval(relogioTempo); $('.tempo').textContent = '';
+  if (!x.gravar || !podeGravar()) return pe_(`${botao(`${ICO.som}Ouvir`, 'ouvir-rodada', 'claro')}${botao(JA_FALEI, 'avancar', 'forte')}`);
+  if (gravador) {
+    const inicio = Date.now(), contar = () => { const s = Math.floor((Date.now() - inicio) / 1000); $('.tempo').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (s >= 180) acabarGravacao(); };
+    contar(); relogioTempo = setInterval(contar, 500);
+    return pe_(botao('Parar', 'parar-gravacao', 'forte'), 'gravando');
+  }
+  if (q.blob) return pe_(`<div class="lado">${botao(`${ICO.som}Ouvir`, 'ouvir-gravacao', 'claro')}${botao('Gravar de novo', 'gravar', 'claro')}</div>${botao('Continuar', 'avancar', 'forte')}`);
+  pe_(`${botao('Falar sem gravar', 'avancar', 'claro')}${botao(`${ICO.mic}Gravar`, 'gravar', 'forte')}`);
+}
+async function gravar() {
+  const q = A.q;
+  try { await comecarGravacao(); } catch (e) { return avisar(e.name === 'NotAllowedError' ? 'O microfone está bloqueado. Libera nas permissões do site e tenta de novo.' : 'Não consegui usar o microfone deste aparelho.'); }
+  if (A?.q !== q) return pararGravacao(); // saiu enquanto o celular pedia a permissão
+  peDaRodada();
+}
+async function acabarGravacao() {
+  clearInterval(relogioTempo);
+  const q = A.q, n = A.aula.n, blob = await pararGravacao();
+  if (!blob) { if (A?.q === q) peDaRodada(); return avisar('A gravação saiu vazia. Tenta de novo.'); }
+  try { await guardarVoz(n, blob); } catch (e) { avisar('Dá para ouvir agora, mas não consegui guardar.'); }
+  if (A?.q !== q) return;
+  q.blob = blob;
+  peDaRodada();
+  tocarBlob(blob);
+}
+async function ouvirRodada() {
+  pararSom();
+  for (const l of A.aula.apresentacao) if (!(await tocarFrase(l.id)) || !(await espera(350))) return;
+}
+
+/* ---------- Revisão: cards das aulas já feitas ---------- */
+function virarCard() {
+  if ($('.card').classList.contains('virado')) return ouvirFrase(A.q.f.id);
+  $('.card').classList.add('virado');
+  pe_(`<div class="lado">${botao('Ainda não', 'card', 'claro', 'data-v="0"')}${botao('Sabia', 'card', 'forte', 'data-v="1"')}</div>`);
+  ouvirFrase(A.q.f.id);
+}
+function responderCard(sabia) {
+  const id = A.rev.shift(), jaErrou = A.revErradas?.has(id);
+  if (!jaErrou) anotarRevisao(id, sabia); // a segunda chance é só treino
+  if (!sabia && !jaErrou) { (A.revErradas ??= new Set()).add(id); A.rev.push(id); }
+  pararSom(); guardarAndamento();
+  if (A.rev.length) TELA_PASSO.revisao(); else avancar();
 }
 
 /* ---------- Fim ---------- */
@@ -340,13 +517,13 @@ function terminarAula() {
   D.dias[iso()] = 1;
   delete D.andamento[n];
   salvar();
-  const l = frasesSabidas(), dias = streak(), falta = A.certas / t < META && !passou(n);
+  const l = frasesSabidas().reverse(), dias = streak(), falta = A.certas / t < META && !passou(n), ultima = n === AULAS.length;
   tela(`<div class="selo">${ICO.ok}</div><h1>Aula ${n} feita</h1>
     <div class="numeros"><div><b>${A.certas} de ${t}</b><span>na prática</span></div><div><b>${dias}</b><span>${dias === 1 ? 'dia seguido' : 'dias seguidos'}</span></div></div>
+    ${falta && !ultima ? `<p class="texto suave">A aula ${n + 1} abre com ${Math.ceil(META * t)} de ${t}.</p>` : ''}
     <h2 class="sei">Tu já sabe falar ${l.length} frases</h2>
-    <div class="lista-frases">${l.map((f) => `<button class="linha-frase" data-a="frase" data-f="${f.id}"><b>${colorido(f)}</b><span>${f.pt}</span>${ICO.som}</button>`).join('')}</div>
-    ${falta ? `<p class="texto suave">A aula ${n + 1} abre com ${Math.ceil(META * t)} de ${t}.</p>` : ''}`,
-  falta ? `${botao('Agora não', 'sair-aula', 'claro')}${botao('Refazer a prática', 'refazer-pratica', 'forte')}` : botao('Concluir', 'sair-aula', 'forte'), 'final');
+    <div class="lista-frases">${l.map((f) => `<button class="linha-frase" data-a="frase" data-f="${f.id}"><b>${colorido(f)}</b><span>${f.pt}</span>${ICO.som}</button>`).join('')}</div>`,
+  falta ? `${botao('Agora não', 'sair-aula', 'claro')}${botao('Refazer a prática', 'refazer-pratica', 'forte')}` : `${ultima ? botao('Conversar com o Claude', 'claude', 'claro') : ''}${botao('Concluir', 'sair-aula', 'forte')}`, 'final');
   tocarEfeito('certo');
 }
 function refazerPratica() {
@@ -354,22 +531,36 @@ function refazerPratica() {
   A.soPratica = true; // refez só a prática: ao acabar, vai direto para o fim
   mostrarPasso();
 }
+async function copiarParaClaude() {
+  try { await navigator.clipboard.writeText(TEXTO_CLAUDE); avisar('Texto copiado. Abre o Claude e cola lá.'); } catch (e) { abrirDialogo(`<h2>Copia este texto</h2><p class="copiar">${esc(TEXTO_CLAUDE)}</p><button class="btn forte" data-r="">Pronto</button>`); }
+}
 
 const ACOES_AULA = {
   avancar: () => { if (A.soPratica) { A.soPratica = false; A.i = A.passos.length - 2; } avancar(); },
   'sair-aula': sairDaAula,
   frase: (d, b) => ouvirFrase(d.f, !!d.lento, b),
-  gravacao: (d, b) => tocarBotao(b, () => tocarGravacao(d.s, { aoTocar: (x) => tracar(b.querySelector('.curva'), x) })),
+  gravacao: (d, b) => tocarBotao(b, () => tocarGravacao(d.s, { aoTocar: (x) => b.querySelectorAll('.curva').forEach((c) => tracar(c, x)) })),
   opcao: (d, b) => escolherOpcao(b),
-  peca: (d) => { A.q.montada.push(d.s); desenharMontagem(); tocarGravacao(d.s); },
+  ordenar: (d, b) => ordenar(b),
+  peca: (d) => { A.q.montada.push(+d.i); desenharMontagem(); const s = gravacoesDe([A.q.op[d.i]]); if (s) tocarGravacao(s); },
   'tirar-peca': (d) => { A.q.montada.splice(+d.i, 1); desenharMontagem(); },
   conferir: conferirResposta,
   'avancar-pratica': () => { if (!A.fila.length && A.soPratica) { A.soPratica = false; A.i = A.passos.length - 2; avancar(); } else avancarPratica(); },
   'mostrar-tom': () => { pararSom(); mostrarTom(); },
+  'quatro-tons': () => { pararSom(); mostrarQuatro(); },
   'ouvir-tom': ouvirTomDaVez,
   tom: (d) => escolherTom(+d.k),
   'proximo-tom': () => { pararSom(); TELA_PASSO.treino(); },
-  dialogo: tocarDialogo,
+  dialogo: () => tocarLinhas(A.aula.dialogo),
+  escutar: () => tocarLinhas(A.aula.apresentacao.map((l) => ({ ...l, q: 'Dário' }))),
   falei: jaFalei,
+  serie: fazerSerie,
+  gravar,
+  'parar-gravacao': acabarGravacao,
+  'ouvir-gravacao': (d, b) => tocarBotao(b, () => tocarBlob(A.q.blob)),
+  'ouvir-rodada': (d, b) => tocarBotao(b, ouvirRodada),
+  virar: virarCard,
+  card: (d) => responderCard(d.v === '1'),
   'refazer-pratica': refazerPratica,
+  claude: copiarParaClaude,
 };

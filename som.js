@@ -17,31 +17,47 @@ function fazerWav(partes, taxa) {
   txt(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); txt(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
   b.setUint32(24, taxa, true); b.setUint32(28, taxa * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); txt(36, 'data'); b.setUint32(40, n * 2, true);
   let i = 44;
-  for (const p of partes) for (const v of p) { b.setInt16(i, Math.max(-1, Math.min(1, v)) * 32767, true); i += 2; }
+  for (const p of partes) for (const v of p) { b.setInt16(i, v, true); i += 2; }
   return { url: URL.createObjectURL(new Blob([b], { type: 'audio/wav' })), dur: n / taxa };
 }
+// sons.bin tem todas as gravações em sequência; gravacoes.js diz onde cada uma começa
+const CRU = {};
+let TAXA = 44100;
 async function prepararSons() {
-  const Ctx = self.OfflineAudioContext || self.webkitOfflineAudioContext, ctx = new Ctx(1, 1, 44100), cru = {};
-  await Promise.all(Object.entries(GRAVACOES).map(async ([nome, [de, ate]]) => {
+  const Ctx = self.OfflineAudioContext || self.webkitOfflineAudioContext, ctx = new Ctx(1, 1, 44100), r = await fetch('sons.bin');
+  if (!r.ok) throw new Error(r.status);
+  const tudo = await r.arrayBuffer();
+  await Promise.all(Object.entries(GRAVACOES).map(async ([nome, [inicio, tam, de, ate]]) => {
     try {
-      const r = await fetch(`som-${nome}.mp3`);
-      if (!r.ok) throw new Error(r.status);
-      const a = await new Promise((ok, erro) => r.arrayBuffer().then((x) => ctx.decodeAudioData(x, ok, erro)).catch(erro));
-      const t = a.sampleRate, x = a.getChannelData(0).slice(Math.floor(de * t), Math.floor(ate * t)), borda = Math.floor(t * 0.015);
+      const a = await new Promise((ok, erro) => ctx.decodeAudioData(tudo.slice(inicio, inicio + tam), ok, erro));
+      const t = (TAXA = a.sampleRate), x = a.getChannelData(0).slice(Math.floor(de * t), Math.floor(ate * t)), borda = Math.floor(t * 0.015);
       let pico = 0.01;
       for (const v of x) pico = Math.max(pico, Math.abs(v));
-      for (let i = 0; i < x.length; i++) x[i] *= (0.85 / pico) * Math.min(1, i / borda, (x.length - 1 - i) / borda); // mesmo volume, sem estalo
-      cru[nome] = { x, t };
-      SONS[nome] = fazerWav([x], t);
+      CRU[nome] = Int16Array.from(x, (v, i) => v * (0.85 / pico) * Math.min(1, i / borda, (x.length - 1 - i) / borda) * 32767); // mesmo volume, sem estalo
     } catch (e) { /* tocarGravacao avisa se fizer falta */ }
   }));
-  for (const f in FRASE_GRAVADA) {
-    const p = FRASE_GRAVADA[f].map((n) => cru[n]);
-    if (p.every(Boolean)) SONS[`frase-${f}`] = fazerWav(p.map((c) => c.x), p[0].t);
-  }
+  if (CRU.bu4) CRU.bu0 = CRU.bu4.slice(0, Math.floor(0.16 * TAXA)).map((v, i, l) => v * 0.45 * Math.min(1, (l.length - i) / 900)); // bu sem tom: curto e fraco
 }
-let sonsCarregados = false;
-const sonsProntos = prepararSons().finally(() => { sonsCarregados = true; });
+// "wo3+shi4+_+ma0": junta gravações; _ é uma pausa
+function pegarSom(nome) {
+  if (SONS[nome]) return SONS[nome];
+  const p = nome.split('+').map((k) => (k === '_' ? new Int16Array(Math.floor(TAXA * 0.28)) : CRU[k]));
+  return p.every(Boolean) ? (SONS[nome] = fazerWav(p, TAXA)) : null;
+}
+// As gravações que formam uma frase, já com a troca de tom de dois 3º seguidos (o primeiro sobe)
+function gravacoesDe(w) {
+  const l = [];
+  for (const x of w) {
+    if (x.k === '…') return 'ni3+hao3+yao4+shen2me0+ka1fei1+shi4+duo1shao0+xi3huan0+ma0+ni3+yao4+shui3'; // a fala rápida de propósito
+    if (x.nome) l.push(x.k === 'lin' ? 'lin2' : '_');
+    else if (GRAVACOES[x.k]) l.push(x.k);
+    else l.push(...x.k.match(/[a-z]+\d/g));
+    if (x.pont) l.push('_');
+  }
+  while (l.at(-1) === '_') l.pop();
+  return l.map((k, i) => (/^[a-z]+3$/.test(k) && /^[a-z]+3/.test(l[i + 1] || '') && GRAVACOES[k.replace('3', '2')] ? k.replace('3', '2') : k)).join('+');
+}let sonsCarregados = false;
+const sonsProntos = prepararSons().catch(() => {}).finally(() => { sonsCarregados = true; });
 
 function pararSom() {
   vezSom++;
@@ -52,7 +68,7 @@ function pararSom() {
 // aoTocar(duração em s): chamado no instante em que o som começa, para o desenho andar junto
 function tocarGravacao(nome, { ritmo = 1, aoTocar } = {}) {
   pararSom();
-  const s = SONS[nome], vez = vezSom;
+  const s = pegarSom(nome), vez = vezSom;
   if (!s && !sonsCarregados) return sonsProntos.then(() => (vez === vezSom ? tocarGravacao(nome, { ritmo, aoTocar }) : false));
   if (!s) { avisar('Esse som não carregou. Confere a internet e abre o app de novo.'); return Promise.resolve(false); }
   return new Promise((ok) => {
@@ -83,8 +99,8 @@ if (temFala) { acharVoz(); speechSynthesis.addEventListener?.('voiceschanged', a
 const estadoVoz = () => (!temFala ? 'falta' : vozChinesa ? 'ok' : vozes.length || vozFalhou ? 'falta' : 'talvez');
 
 function tocarFrase(id, devagar = false, aoTocar) {
-  const f = AULAS.flatMap((a) => a.frases || []).find((x) => x.id === id);
-  const gravada = () => tocarGravacao(`frase-${id}`, { ritmo: devagar ? 0.65 : 1, aoTocar });
+  const f = ITENS[id], tamanho = Math.max(2, f.h.length) * 0.32;
+  const gravada = () => tocarGravacao(gravacoesDe(f.w), { ritmo: f.rapida ? 1.9 : devagar ? 0.65 : 1, aoTocar });
   if (estadoVoz() === 'falta' || vozFalhou) return gravada(); // sem voz: a gravação de gente; o aviso fica na tela
   const falando = speechSynthesis.speaking || speechSynthesis.pending;
   pararSom();
@@ -96,7 +112,7 @@ function tocarFrase(id, devagar = false, aoTocar) {
     const u = new SpeechSynthesisUtterance(f.h);
     falaViva = u; // sem esta referência alguns navegadores descartam a fala no meio
     u.lang = 'zh-CN'; if (vozChinesa) u.voice = vozChinesa;
-    u.rate = devagar ? 0.6 : 0.9;
+    u.rate = f.rapida ? 2 : devagar ? 0.6 : 0.9;
     const socorro = () => { // a voz não saiu: avisa e toca a gravação, nunca fica mudo
       if (acabou || vez !== vezSom) return;
       vozFalhou = true;
@@ -104,7 +120,7 @@ function tocarFrase(id, devagar = false, aoTocar) {
       acabou = true; clearTimeout(guarda); fimAtual = null;
       gravada().then(ok);
     };
-    u.onstart = () => { if (vez !== vezSom) return; comecou = true; clearTimeout(guarda); guarda = setTimeout(() => acabar(true), 8000); aoTocar?.(devagar ? 1.4 : 0.9); };
+    u.onstart = () => { if (vez !== vezSom) return; comecou = true; clearTimeout(guarda); guarda = setTimeout(() => acabar(true), 5000 + f.h.length * 900); aoTocar?.(devagar ? tamanho * 1.5 : tamanho); };
     u.onend = () => acabar(true);
     u.onerror = (e) => { if (e.error === 'interrupted' || e.error === 'canceled') return; if (!comecou) socorro(); else acabar(true); };
     guarda = setTimeout(socorro, 3000);
@@ -117,9 +133,10 @@ function tocarFrase(id, devagar = false, aoTocar) {
 function nota(freqs, passo, dur) {
   const t = 22050, x = new Float32Array(Math.floor(t * (passo * (freqs.length - 1) + dur)));
   freqs.forEach((f, k) => { for (let i = 0; i < dur * t; i++) { const j = Math.floor(k * passo * t) + i, s = i / t; if (j < x.length) x[j] += 0.16 * Math.min(1, s / 0.008) * Math.exp(-s * 13) * (Math.sin(6.2832 * f * s) + 0.25 * Math.sin(12.566 * f * s)); } });
+  for (let i = 0; i < x.length; i++) x[i] *= 32767;
   return fazerWav([x], t).url;
 }
-const EFEITOS = { certo: nota([659, 988], 0.09, 0.32), erro: nota([330, 294], 0.13, 0.3) };
+const EFEITOS = { certo: nota([659, 988], 0.09, 0.32), erro: nota([330, 294], 0.13, 0.3), batida: nota([880], 0, 0.12) };
 function tocarEfeito(qual) {
   efeito.src = EFEITOS[qual];
   efeito.play().catch(() => {});

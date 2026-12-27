@@ -7,7 +7,7 @@ let aba = 'inicio'; // inicio | ajustes (a aula tem a própria tela, em aula.js)
 
 function cartaoAula() {
   const a = aulaAtual(), meio = D.andamento[a.n];
-  if (!pronta(a)) return `<section class="agora"><p class="rotulo">Aula ${a.n}</p><h1>${a.titulo}</h1>${botao('Em preparo', '', 'forte', 'disabled')}</section>`;
+  if (passou(a.n)) return `<section class="agora"><p class="rotulo">14 de 14</p><h1>Curso feito</h1>${botao('Conversar com o Claude', 'claude', 'forte')}${botao('Refazer a aula 14', 'aula', 'claro', 'data-n="14"')}</section>`;
   const p = meio ? montarPassosDaAula(a) : null;
   return `<section class="agora"><p class="rotulo">Aula ${a.n}</p><h1>${a.titulo}</h1><p class="texto">${maiuscula(a.cena)}</p>
     ${meio ? `<div class="progresso"><i style="transform:scaleX(${meio.i / (p.length - 1)})"></i></div>` : ''}${botao(meio ? 'Continuar' : 'Começar', 'aula', 'forte', `data-n="${a.n}"`)}</section>`;
@@ -18,9 +18,10 @@ function telaInicio() {
     ${estadoVoz() === 'falta' ? `<button class="faixa" data-a="ajustes"><b>Falta a voz chinesa</b><span>Ver como baixar</span></button>` : ''}
     ${cartaoAula()}
     <ol class="trilha">${AULAS.map((a) => {
-    const estado = passou(a.n) ? 'feita' : a.n === atual ? 'atual' : 'bloqueada', clica = estado === 'feita' || (estado === 'atual' && pronta(a));
+    const estado = passou(a.n) ? 'feita' : a.n === atual ? 'atual' : 'bloqueada', clica = estado !== 'bloqueada';
     return `<li class="${estado}"><button data-a="aula" data-n="${a.n}" ${clica ? '' : 'disabled'} aria-label="Aula ${a.n}, ${esc(a.titulo)}, ${estado}"><span class="no">${estado === 'feita' ? ICO.ok : estado === 'atual' ? a.n : ICO.cadeado}</span><span class="nome">${a.titulo}</span></button></li>`;
   }).join('')}</ol>
+    ${cartaoVozes()}
     ${semanas.length ? `<section class="ouvido"><h2>Teu ouvido para tons</h2><div class="semanas">${semanas.map(([d, [c, n]]) => `<div><b>${c} de ${n}</b><span class="coluna"><i style="height:${Math.round((100 * c) / n)}%"></i></span><small>${d === segundaDe(iso()) ? 'esta semana' : dataBR(d).slice(0, 5)}</small></div>`).join('')}</div></section>` : ''}</div>`;
 }
 function telaAjustes() {
@@ -32,7 +33,7 @@ function telaAjustes() {
     ${cartaoConta()}
     <section class="bloco"><h2>Backup</h2><div class="lado">${botao('Exportar', 'exportar', 'claro')}${botao('Importar', 'importar', 'claro')}</div><input id="arquivo" type="file" accept=".json,application/json" hidden></section>
     ${instalado() ? '' : `<section class="bloco"><h2>Instalar no celular</h2>${pedidoInstalar ? botao('Instalar', 'instalar', 'claro') : TEXTO_INSTALAR}</section>`}
-    <section class="bloco"><h2>Créditos</h2><p class="suave">Gravações: <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">Audio-CMN</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-SA 4.0</a>, 2015), Chen Wang, Yue Tan, Nicolas Vion, Hugo Pierre Lopez. O app corta o silêncio e iguala o volume.</p></section>
+    <section class="bloco"><h2>Créditos</h2><p class="suave">Gravações: <a href="https://github.com/hugolpz/audio-cmn" target="_blank" rel="noopener">Audio-CMN</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-SA 4.0</a>, 2015), Chen Wang, Yue Tan, Nicolas Vion, Hugo Pierre Lopez. O app junta os arquivos em sons.bin, corta o silêncio e iguala o volume.</p></section>
     <p class="versao">Versão ${self.VERSAO}</p>${botao('Procurar atualização', 'procurar-versao', 'claro')}</div>`;
 }
 
@@ -91,6 +92,7 @@ function aoMudarVoz() { if (!A && !ocupado()) desenhar(); } // chamado por som.j
 
 const ACOES = {
   ...ACOES_AULA,
+  ...ACOES_VOZ,
   aula: (d) => abrirAula(+d.n),
   ajustes: () => { aba = 'ajustes'; history.pushState({ ajustes: 1 }, ''); desenhar(true); },
   voltar: () => { if (history.state?.ajustes) history.back(); else { aba = 'inicio'; desenhar(true); } },
@@ -123,6 +125,7 @@ async function procurarVersao() {
 aplicarTema();
 if (history.state) history.replaceState(null, '');
 desenhar(true);
+lerVozes().then(() => { if (vozesGuardadas.length && !ocupado()) desenhar(); });
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator) {
   let tinha = !!navigator.serviceWorker.controller, recarregando = false;

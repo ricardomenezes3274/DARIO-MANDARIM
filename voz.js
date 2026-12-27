@@ -1,40 +1,62 @@
 'use strict';
 
 /* ============================================================
-   VOZ: usa a voz chinesa (zh-CN) que já vem no aparelho
+   VOZ DO DÁRIO: gravar, ouvir e guardar
+   Fica só neste aparelho (IndexedDB): não vai para a nuvem nem para o backup.
    ============================================================ */
-const temFala = 'speechSynthesis' in self;
-let vozChinesa = null, vozes = [];
-function acharVoz() {
-  if (!temFala) return;
-  vozes = speechSynthesis.getVoices();
-  const cn = vozes.filter((v) => /^(zh|cmn)([-_]hans)?[-_]cn/i.test(v.lang));
-  const nova = cn.find((v) => v.localService) || cn[0] || null, mudou = nova?.voiceURI !== vozChinesa?.voiceURI;
-  vozChinesa = nova;
-  if (mudou && self.desenhar && ['tons', 'ajustes', 'cards'].includes(aba) && !ocupado()) desenhar();
-}
-if (temFala) { acharVoz(); speechSynthesis.addEventListener?.('voiceschanged', acharVoz); setTimeout(acharVoz, 1500); }
+const podeGravar = () => !!(navigator.mediaDevices?.getUserMedia && self.MediaRecorder);
+let gravador = null;
 
-// ok: tem voz · falta: o aparelho lista vozes, mas nenhuma chinesa · talvez: o navegador não lista nada
-const estadoVoz = () => (!temFala ? 'falta' : vozChinesa ? 'ok' : vozes.length ? 'falta' : 'talvez');
-function falar(txt, velocidade = 0.8) {
-  if (!temFala || !txt) return;
-  speechSynthesis.cancel();
-  const f = new SpeechSynthesisUtterance(txt);
-  f.lang = 'zh-CN';
-  if (vozChinesa) f.voice = vozChinesa;
-  f.rate = velocidade;
-  f.onerror = (e) => { if (!['interrupted', 'canceled'].includes(e.error)) avisar(e.error === 'not-allowed' ? 'Toque em 🔊 para ouvir.' : 'Não consegui falar. Veja a voz em Ajustes.', 'ruim'); };
-  speechSynthesis.speak(f);
+async function comecarGravacao() {
+  pararSom();
+  const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }), g = new MediaRecorder(fluxo), partes = [];
+  g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
+  g.pronto = new Promise((ok) => { g.onstop = () => { fluxo.getTracks().forEach((t) => t.stop()); ok(new Blob(partes, { type: g.mimeType || 'audio/mp4' })); }; });
+  g.start();
+  gravador = g;
+}
+async function pararGravacao() {
+  const g = gravador; gravador = null;
+  if (!g) return null;
+  if (g.state !== 'inactive') g.stop();
+  const b = await g.pronto;
+  return b.size ? b : null;
 }
 
-const PASSOS_VOZ = {
-  iphone: ['Abra os <b>Ajustes</b> do iPhone e toque em <b>Acessibilidade</b>.', 'Toque em <b>Conteúdo Falado</b> (em versões novas, <b>Ler e Falar</b>) e em <b>Vozes</b>.', 'Escolha <b>Chinês (China continental)</b> e baixe uma voz, como <b>Tingting</b>.', 'Feche o app de mandarim de vez e abra de novo.'],
-  android: ['Abra as <b>Configurações</b> do celular e procure por <b>texto para voz</b>. No Samsung, fica em <b>Gerenciamento geral</b>.', 'Em <b>Mecanismo preferencial</b>, escolha o do <b>Google</b>.', 'Toque na engrenagem ao lado dele, em <b>Instalar dados de voz</b>, e baixe <b>Chinês (China)</b>.', 'Feche o Chrome e o app de vez e abra de novo.'],
-  outro: ['No Windows, abra <b>Configurações > Hora e idioma > Fala</b>.', 'Em <b>Gerenciar vozes</b>, adicione <b>Chinês (Simplificado, China)</b>.', 'Feche o navegador e abra de novo.'],
+function abrirBanco() {
+  return new Promise((ok, erro) => {
+    const p = indexedDB.open('dario-mandarim-voz', 1);
+    p.onupgradeneeded = () => p.result.createObjectStore('vozes', { keyPath: 'id' });
+    p.onsuccess = () => ok(p.result);
+    p.onerror = () => erro(p.error);
+  });
+}
+async function noBanco(modo, fazer) {
+  const bd = await abrirBanco();
+  try {
+    return await new Promise((ok, erro) => {
+      const t = bd.transaction('vozes', modo), p = fazer(t.objectStore('vozes'));
+      t.oncomplete = () => ok(p.result);
+      t.onerror = t.onabort = () => erro(t.error);
+    });
+  } finally { bd.close(); }
+}
+let vozesGuardadas = []; // [{ id: "aula|dia", som, tipo }]
+async function lerVozes() { try { vozesGuardadas = (await noBanco('readonly', (s) => s.getAll())).sort((a, b) => b.id.slice(-10).localeCompare(a.id.slice(-10))); } catch (e) { vozesGuardadas = []; } }
+async function guardarVoz(n, blob) { // uma por aula por dia: a última vale
+  const som = await blob.arrayBuffer();
+  await noBanco('readwrite', (s) => s.put({ id: `${n}|${iso()}`, som, tipo: blob.type }));
+  await lerVozes();
+}
+async function apagarVoz(id) { await noBanco('readwrite', (s) => s.delete(id)); await lerVozes(); }
+function tocarBlob(blob) {
+  const nome = `voz-${Math.random()}`;
+  SONS[nome] = { url: URL.createObjectURL(blob), dur: 90 }; // o fim vem do próprio áudio
+  return tocarGravacao(nome).then((ok) => { URL.revokeObjectURL(SONS[nome].url); delete SONS[nome]; return ok; });
+}
+
+const cartaoVozes = () => (vozesGuardadas.length ? `<section class="vozes"><h2>Tuas gravações</h2>${vozesGuardadas.map((v) => { const [n, dia] = v.id.split('|'); return `<div class="voz"><button class="linha-frase" data-a="ouvir-voz" data-id="${v.id}"><b>${dataBR(dia)}</b><span>Aula ${n}</span>${ICO.som}</button><button class="so-ico" data-a="apagar-voz" data-id="${v.id}" aria-label="Apagar a gravação de ${dataBR(dia)}">${ICO.x}</button></div>`; }).join('')}</section>` : '');
+const ACOES_VOZ = {
+  'ouvir-voz': (d, b) => { const v = vozesGuardadas.find((x) => x.id === d.id); if (v) tocarBotao(b, () => tocarBlob(new Blob([v.som], { type: v.tipo }))); },
+  'apagar-voz': async (d) => { if (await perguntar('Apagar esta gravação?', 'Ela só existe neste aparelho e não volta.', 'Apagar')) { await apagarVoz(d.id); desenhar(); } },
 };
-function ajudaVoz() {
-  const p = PASSOS_VOZ[ehIphone ? 'iphone' : /Android/i.test(navigator.userAgent) ? 'android' : 'outro'];
-  return `<ol class="passos">${p.map((x) => `<li>${x}</li>`).join('')}</ol><p class="suave">Os nomes podem mudar um pouco conforme a versão do celular.</p>`;
-}
-const avisoVoz = (aberto) => (estadoVoz() !== 'falta' ? '' : `<section class="card alerta"><h2>🔇 Falta a voz chinesa</h2><p class="suave">Este aparelho não tem a voz de mandarim. Baixar é grátis.</p><details ${aberto ? 'open' : ''}><summary><strong>Ver como baixar</strong><span>▾</span></summary>${ajudaVoz()}</details></section>`);

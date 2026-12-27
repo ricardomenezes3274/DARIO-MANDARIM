@@ -9,7 +9,7 @@ const MOLDE = {
   nome: 'mandarim',
   chave: 'dario-mandarim-curso', // o mesmo valor de CHAVE
   listas: {},
-  mapas: ['aulas', 'andamento', 'dias', 'ouvido'],
+  mapas: ['aulas', 'andamento', 'dias', 'ouvido', 'revisao'],
   conjuntos: [],
   campos: [],
 };
