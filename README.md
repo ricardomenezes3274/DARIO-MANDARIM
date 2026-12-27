@@ -11,7 +11,10 @@ São 14 aulas.
 | `voz.js` | Gravar e guardar a própria voz (só no aparelho) |
 | `sons.bin`, `gravacoes.js` | Todas as gravações em um arquivo e onde cada uma começa |
 | `som.js` | Gravações, voz do aparelho e efeitos |
-| `app.js` | Trilha, ajustes e botões |
+| `hoje.js` | Abas Hoje, Tons, Assistir e Progresso |
+| `cards.js`, `fsrs.js`, `pinyin.js` | Cards das aulas, repetição espaçada e leitura de pinyin colado |
+| `videos.js` | Lista de vídeos |
+| `app.js` | Ajustes, avisos e botões |
 | `dados.js` | O que fica salvo e o streak |
 | `nuvem.js`, `sync.js` | Sincronização entre os celulares |
 | `versao.js`, `sw.js` | Versão e uso sem internet |

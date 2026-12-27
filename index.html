@@ -14,6 +14,13 @@
 </head>
 <body>
   <div id="app"></div>
+  <nav id="nav" aria-label="Abas">
+    <button data-a="aba" data-v="hoje"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.500 13l2.500 2.500 4.500-4.500"/></svg>Hoje</button>
+    <button data-a="aba" data-v="cards"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="12" height="13" rx="2.500"/><path d="M8 4h9a3 3 0 0 1 3 3v9"/></svg>Cards</button>
+    <button data-a="aba" data-v="tons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/></svg>Tons</button>
+    <button data-a="aba" data-v="assistir"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.500 9.500v5l4-2.500z"/></svg>Assistir</button>
+    <button data-a="aba" data-v="progresso"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V9M19 20V4"/></svg>Progresso</button>
+  </nav>
   <button id="nova" data-a="trocar-versao" hidden>Versão nova pronta. Toca para atualizar.</button>
   <div id="aviso" role="status" aria-live="polite"></div>
   <dialog id="dialogo"></dialog>
@@ -23,11 +30,16 @@
   <script src="gravacoes.js"></script>
   <script src="cenas.js"></script>
   <script src="nuvem.js"></script>
+  <script src="videos.js"></script>
+  <script src="pinyin.js"></script>
   <script src="dados.js"></script>
+  <script src="fsrs.js"></script>
   <script src="sync.js"></script>
   <script src="som.js"></script>
   <script src="aula.js"></script>
   <script src="voz.js"></script>
+  <script src="cards.js"></script>
+  <script src="hoje.js"></script>
   <script src="app.js"></script>
   <script>iniciarSync();</script>
 </body>

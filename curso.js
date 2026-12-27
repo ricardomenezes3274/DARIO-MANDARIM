@@ -22,12 +22,20 @@ const montar = (f, ...mais) => ({ t: 'montar', f, mais });                  // m
 const falta = (f, certa, ...op) => ({ t: 'falta', f, certa, op: [certa, ...op] }); // completa a palavra que falta
 const responde = (linha, ...op) => ({ t: 'dialogo', linha, op });           // completa o diálogo da aula
 const ordem = (...lista) => ({ t: 'ordem', lista });                        // põe as falas na ordem
+const som = (p, outro, dica) => ({ t: 'som', p, op: [p, outro], dica });     // ouve uma sílaba e escolhe qual foi
+const situacao = (texto, f, ...op) => ({ t: 'situacao', texto, f, op: [f, ...op] }); // o que dizer nessa hora
+const troca = (i, ...mais) => ({ t: 'montar', f: `troca1.${i}`, mais, emPt: true });  // o app fala em português, ele monta
 
 const AULAS = [
   {
     n: 1, titulo: 'Oi, obrigado, tchau',
     cena: 'tu entra numa lojinha chinesa, pega uma água e vai embora.',
     fim: 'ser educado em chinês do começo ao fim.',
+    boca: {
+      titulo: 'X e J', desenho: 'xj', sons: ['xī', 'jī'], palavras: ['xiè|xie', 'zài|jiàn'],
+      texto: 'Encosta a ponta da língua atrás dos dentes <b>de baixo</b> e sorri. Solta o ar: saiu o X. O J é igual, só que começa preso, como "dj".',
+      compara: [{ e: 'xī', eTxt: '"ch" sorrindo', nao: 'shī', naoTxt: 'língua para trás' }, { e: 'jī', eTxt: '"dj" sorrindo', nao: 'zhī', naoTxt: 'língua para trás' }],
+    },
     frases: [
       { id: 'nihao', h: '你好', p: 'nǐ hǎo', pt: 'oi', partes: [['nǐ', 'tu'], ['hǎo', 'bem, bom']],
         fala: 'ni ráu', falaNota: 'O H é como o R de "rato", mais leve.',
@@ -44,7 +52,45 @@ const AULAS = [
       ouvir('nihao', 'zaijian'), ouvir('xiexie', 'nihao'), ouvir('zaijian', 'xiexie', 'nihao'),
       audio('xiexie', 'zaijian'), audio('nihao', 'zaijian', 'xiexie'),
       montar('nihao', 'zài'), montar('zaijian', 'nǐ', 'hǎo'), responde(4, 'nihao', 'xiexie'),
+      som('xī', 'shī', 'No X, a ponta da língua fica atrás dos dentes de baixo.'), montar('xiexie', 'hǎo'), falta('nihao', 'hǎo', 'jiàn'),
+      som('jī', 'xī', 'O J começa preso, como "dj".'), audio('zaijian', 'nihao', 'xiexie'), ordem('1.0', '1.2', '1.3'),
     ],
+    p2: {
+      titulo: 'Oi, obrigado, tchau',
+      frases: [
+        { id: 'cedo', h: '早', p: 'zǎo', pt: 'bom dia', fala: 'dzáu', falaNota: 'grave',
+          exemplo: [{ q: 'Lin', h: '早！', p: 'Zǎo!', pt: 'Bom dia!' }, { q: 'Dário', h: '早！', p: 'Zǎo!', pt: 'Bom dia!' }] },
+        { id: 'dnada', h: '不客气', p: 'bú kè|qi', pt: 'de nada', fala: 'bu câ-tchi',
+          exemplo: [{ q: 'Lin', h: '谢谢！', p: 'Xiè|xie!', pt: 'Obrigado!' }, { q: 'Dário', h: '不客气！', p: 'Bú kè|qi!', pt: 'De nada!' }] },
+        { id: 'desculpa', h: '对不起', p: 'duì|bu|qǐ', pt: 'desculpa', fala: 'duêi-bu-tchi',
+          exemplo: [{ q: 'Dário', h: '对不起！再见！', p: 'Duì|bu|qǐ! Zài|jiàn!', pt: 'Desculpa! Tchau!' }] },
+        { id: 'tranquilo', h: '没关系', p: 'méi guān|xi', pt: 'não foi nada', fala: 'mêi guan-chi',
+          exemplo: [{ q: 'Lin', h: '对不起！', p: 'Duì|bu|qǐ!', pt: 'Desculpa!' }, { q: 'Dário', h: '没关系。', p: 'Méi guān|xi.', pt: 'Não foi nada.' }] },
+      ],
+      troca: { pecas: [
+        { h: '早，Lin！', p: 'Zǎo, *Lin!', pt: 'Bom dia, Lin!' }, { h: '谢谢，Lin！', p: 'Xiè|xie, *Lin!', pt: 'Obrigado, Lin!' },
+        { h: '对不起，Lin！', p: 'Duì|bu|qǐ, *Lin!', pt: 'Desculpa, Lin!' }, { h: '再见，Lin！', p: 'Zài|jiàn, *Lin!', pt: 'Tchau, Lin!' },
+      ] },
+      exercicios: [
+        troca(1, 'zǎo'), situacao('Alguém te diz "xièxie".', 'dnada', 'xiexie'), troca(2, 'zài|jiàn'),
+        ouvir('cedo', 'nihao'), audio('desculpa', 'dnada'), situacao('Alguém pisa no teu pé e diz "duìbuqǐ".', 'tranquilo', 'dnada', 'cedo'),
+        ouvir('tranquilo', 'dnada', 'desculpa'), montar('desculpa', 'jiàn'), audio('cedo', 'zaijian', 'desculpa'),
+        situacao('Tu esbarra em alguém.', 'desculpa', 'tranquilo', 'zaijian'), montar('tranquilo', 'kè|qi'), ouvir('dnada', 'tranquilo', 'xiexie'),
+        responde(5, 'tranquilo', 'cedo'), ordem('1.2.2', '1.2.3', '1.2.4', '1.2.5'),
+      ],
+      erroComum: { texto: 'responder xièxie com xièxie. A resposta é bú kèqi.', errado: [4, 4], certo: [4, 5] },
+      lugar: 'Na lojinha',
+      dialogo: [
+        { q: 'Vendedor', h: '早！', p: 'Zǎo!', pt: 'Bom dia!' },
+        { q: 'Dário', h: '早！', p: 'Zǎo!', pt: 'Bom dia!' },
+        { q: 'Dário', h: '对不起！', p: 'Duì|bu|qǐ!', pt: 'Desculpa!' },
+        { q: 'Vendedor', h: '没关系。', p: 'Méi guān|xi.', pt: 'Não foi nada.' },
+        { q: 'Dário', h: '谢谢！', p: 'Xiè|xie!', pt: 'Obrigado!' },
+        { q: 'Vendedor', h: '不客气！', p: 'Bú kè|qi!', pt: 'De nada!' },
+        { q: 'Dário', h: '再见！', p: 'Zài|jiàn!', pt: 'Tchau!' },
+        { q: 'Vendedor', h: '再见！', p: 'Zài|jiàn!', pt: 'Tchau!' },
+      ],
+    },
     tom: { pares: [['mā', 'mà']], naAula: 'Na aula, xiè, zài e jiàn caem.', exemplos: ['xiè', 'zài', 'jiàn'] },
     lugar: 'Na lojinha',
     dialogo: [
@@ -362,10 +408,15 @@ function lerPinyin(p) {
 }
 const palavra = (p, pt = '') => ({ ...lerPinyin(p)[0], pt });
 
+const HANZI = { ni3: '你', hao3: '好', zai4: '再', jian4: '见', wo3: '我', shi4: '是', ba1xi1: '巴西', ren2: '人', jiao4: '叫', shen2me0: '什么', ming2zi0: '名字', bu4: '不', yao4: '要', shui3: '水', xi3huan0: '喜欢', zu2qiu2: '足球', zu2: '足', qiu2: '球', duo1shao0: '多少', qian2: '钱', xue2: '学', gong1cheng2: '工程', ting1: '听', dong3: '懂', qing3: '请', man4: '慢', yi4dian3: '一点' };
+
 // ITENS: tudo que pode ser tocado ou perguntado, pelo id. As falas têm id "aula.linha".
 const ITENS = {};
 const GLOSSARIO = {}; // palavra -> significado, para explicar o erro
-for (const a of AULAS) {
+// PARTES: cada parte de aula na ordem do curso. A parte 1 é a própria aula (chave "1"); a parte 2 tem a chave "1.2".
+const PARTES = AULAS.flatMap((a) => { a.k = String(a.n); if (!a.p2) return [a]; Object.assign(a.p2, { n: a.n, k: `${a.n}.2`, base: a }); return [a, a.p2]; });
+const parteDe = (k) => PARTES.find((p) => p.k === String(k));
+for (const a of PARTES) {
   a.frases ??= [];
   for (const f of a.frases) {
     f.w = lerPinyin(f.p);
@@ -375,13 +426,36 @@ for (const a of AULAS) {
     ITENS[f.id] = f;
   }
   for (const f of a.extras || []) ITENS[f.id] = Object.assign(f, { w: lerPinyin(f.p) });
-  for (const lista of [a.dialogo, a.apresentacao]) lista?.forEach((l, i) => { l.id = `${a.n}.${i}`; l.w = lerPinyin(l.p); l.linha = true; ITENS[l.id] = l; });
+  for (const lista of [a.dialogo, a.apresentacao]) lista?.forEach((l, i) => { l.id = `${a.k}.${i}`; l.w = lerPinyin(l.p); l.linha = true; ITENS[l.id] = l; });
   for (const x of a.exercicios) if (x.t === 'dialogo') { x.f = a.dialogo[x.linha].id; x.op = [x.f, ...x.op]; }
+  if (a.boca) { for (const c of ['sons', 'palavras']) a.boca[c] = a.boca[c].map((p) => palavra(p)); for (const c of a.boca.compara) { c.e = palavra(c.e); c.nao = palavra(c.nao); } }
+  for (const f of a.frases) f.exemplo?.forEach((l, i) => { l.id = `${f.id}.ex${i}`; l.w = lerPinyin(l.p); l.linha = true; ITENS[l.id] = l; });
+  a.troca?.pecas.forEach((l, i) => { l.id = `troca${a.n}.${i}`; l.w = lerPinyin(l.p); l.linha = true; ITENS[l.id] = l; });
+  if (a.erroComum) for (const c of ['errado', 'certo']) a.erroComum[c] = a.erroComum[c].map((i, k) => ({ ...a.dialogo[i], q: k ? 'Dário' : 'Lin' }));
+  if (a.base) a.shadow = [...new Map(a.dialogo.map((l) => [l.h, l.id])).values()];
   const t = a.tom;
+  if (!t) continue;
   if (t.quatro) t.pares = t.quatro.flatMap((x, i) => t.quatro.slice(i + 1).map((y) => [x, y]));
   t.mostrar = (t.mostrar || (t.quatro ? [] : t.pares[0])).map((p) => palavra(p));
   t.quatro = t.quatro?.map((p) => palavra(p));
   t.exemplos = t.exemplos?.map((p) => palavra(p));
   t.pares = t.pares.map((par) => par.map((p) => palavra(p)));
   t.perguntas = t.pares.length > 2 ? 10 : 8;
+}
+
+// BARALHO: o que vira card, e a parte da aula que libera. Palavra que já entrou antes não repete.
+const BARALHO = [];
+{
+  const ja = new Set();
+  for (const a of PARTES) for (const f of a.frases) {
+    const k = f.w.map((x) => x.k).join('+');
+    if (!ja.has(k)) { ja.add(k); BARALHO.push({ id: f.id, parte: a.k }); }
+    for (const p of f.partes) {
+      if (!HANZI[p.k] || p.w.length > 1 || ja.has(p.k)) continue;
+      ja.add(p.k);
+      const id = `w:${p.k}`;
+      ITENS[id] = { id, h: HANZI[p.k], pt: p.pt, w: p.w, partes: [{ w: p.w, pt: p.pt }] };
+      BARALHO.push({ id, parte: a.k, de: f.id });
+    }
+  }
 }

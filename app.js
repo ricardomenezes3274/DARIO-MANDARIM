@@ -1,29 +1,11 @@
 'use strict';
 
 /* ============================================================
-   INÍCIO (trilha), AJUSTES, AVISOS E BOTÕES
+   ABAS, AJUSTES, AVISOS E BOTÕES
    ============================================================ */
-let aba = 'inicio'; // inicio | ajustes (a aula tem a própria tela, em aula.js)
+let aba = 'hoje', abaAntes = 'hoje'; // hoje | cards | tons | assistir | progresso | ajustes (a aula tem a própria tela, em aula.js)
+const TELAS = { hoje: telaHoje, cards: telaCards, tons: telaTons, assistir: telaAssistir, progresso: telaProgresso, ajustes: telaAjustes };
 
-function cartaoAula() {
-  const a = aulaAtual(), meio = D.andamento[a.n];
-  if (passou(a.n)) return `<section class="agora"><p class="rotulo">14 de 14</p><h1>Curso feito</h1>${botao('Conversar com o Claude', 'claude', 'forte')}${botao('Refazer a aula 14', 'aula', 'claro', 'data-n="14"')}</section>`;
-  const p = meio ? montarPassosDaAula(a) : null;
-  return `<section class="agora"><p class="rotulo">Aula ${a.n}</p><h1>${a.titulo}</h1><p class="texto">${maiuscula(a.cena)}</p>
-    ${meio ? `<div class="progresso"><i style="transform:scaleX(${meio.i / (p.length - 1)})"></i></div>` : ''}${botao(meio ? 'Continuar' : 'Começar', 'aula', 'forte', `data-n="${a.n}"`)}</section>`;
-}
-function telaInicio() {
-  const atual = aulaAtual().n, dias = streak(), semanas = ouvidoPorSemana();
-  return `<div class="pagina"><header class="topo"><h2 class="marca">Mandarim</h2><p class="streak ${D.dias[iso()] ? 'hoje' : ''}" aria-label="${dias} ${dias === 1 ? 'dia seguido' : 'dias seguidos'}">${ICO.fogo}<b>${dias}</b></p><button class="so-ico" data-a="ajustes" aria-label="Ajustes">${ICO.ajustes}</button></header>
-    ${estadoVoz() === 'falta' ? `<button class="faixa" data-a="ajustes"><b>Falta a voz chinesa</b><span>Ver como baixar</span></button>` : ''}
-    ${cartaoAula()}
-    <ol class="trilha">${AULAS.map((a) => {
-    const estado = passou(a.n) ? 'feita' : a.n === atual ? 'atual' : 'bloqueada', clica = estado !== 'bloqueada';
-    return `<li class="${estado}"><button data-a="aula" data-n="${a.n}" ${clica ? '' : 'disabled'} aria-label="Aula ${a.n}, ${esc(a.titulo)}, ${estado}"><span class="no">${estado === 'feita' ? ICO.ok : estado === 'atual' ? a.n : ICO.cadeado}</span><span class="nome">${a.titulo}</span></button></li>`;
-  }).join('')}</ol>
-    ${cartaoVozes()}
-    ${semanas.length ? `<section class="ouvido"><h2>Teu ouvido para tons</h2><div class="semanas">${semanas.map(([d, [c, n]]) => `<div><b>${c} de ${n}</b><span class="coluna"><i style="height:${Math.round((100 * c) / n)}%"></i></span><small>${d === segundaDe(iso()) ? 'esta semana' : dataBR(d).slice(0, 5)}</small></div>`).join('')}</div></section>` : ''}</div>`;
-}
 function telaAjustes() {
   const v = estadoVoz(), tema = localStorage.getItem('dario-mandarim-tema') || '';
   return `<div class="pagina"><header class="topo"><button class="so-ico" data-a="voltar" aria-label="Voltar">${ICO.volta}</button><h1 class="titulo">Ajustes</h1></header>
@@ -61,10 +43,11 @@ async function importar(arquivo) {
 }
 
 /* ---------- Avisos e janelas ---------- */
-let relogioAviso;
-function avisar(txt) {
+let relogioAviso, desfazer = null;
+function avisar(txt, volta) { // volta: o que o botão Desfazer faz
   const a = $('#aviso');
-  a.textContent = txt; a.className = 'ver';
+  desfazer = typeof volta === 'function' ? volta : null;
+  a.innerHTML = `<span>${esc(txt)}</span>${desfazer ? '<button data-a="desfazer">Desfazer</button>' : ''}`; a.className = `ver ${desfazer ? 'com-acao' : ''}`;
   ($('#dialogo').open ? $('#dialogo') : document.body).append(a);
   clearTimeout(relogioAviso);
   relogioAviso = setTimeout(() => { a.className = ''; }, 3500);
@@ -83,9 +66,14 @@ function abrirDialogo(html) { // devolve o valor do botão tocado ('' se fechar)
 const perguntar = async (titulo, txt, sim) => (await abrirDialogo(`<h2>${esc(titulo)}</h2><p>${esc(txt)}</p><button class="btn forte" data-r="sim">${esc(sim)}</button><button class="btn claro" data-r="">Cancelar</button>`)) === 'sim';
 
 /* ---------- Desenho e botões ---------- */
-function desenhar(proTopo) {
+function desenhar(proTopo, forcar) {
   if (A) return; // no meio da aula, a sincronização não mexe na tela
-  $('#app').innerHTML = aba === 'ajustes' ? telaAjustes() : telaInicio();
+  if (aba === 'assistir' && !forcar && $('.player')) return; // não reinicia o vídeo que está tocando
+  const abertos = [...document.querySelectorAll('.por-aula')].map((x) => x.open);
+  $('#app').innerHTML = TELAS[aba]();
+  if (!proTopo) document.querySelectorAll('.por-aula').forEach((x, i) => { x.open = !!abertos[i]; });
+  for (const b of document.querySelectorAll('#nav button')) if (b.dataset.v === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  $('#nav').hidden = aba === 'ajustes';
   if (proTopo) scrollTo(0, 0);
 }
 function aoMudarVoz() { if (!A && !ocupado()) desenhar(); } // chamado por som.js
@@ -93,9 +81,12 @@ function aoMudarVoz() { if (!A && !ocupado()) desenhar(); } // chamado por som.j
 const ACOES = {
   ...ACOES_AULA,
   ...ACOES_VOZ,
-  aula: (d) => abrirAula(+d.n),
-  ajustes: () => { aba = 'ajustes'; history.pushState({ ajustes: 1 }, ''); desenhar(true); },
-  voltar: () => { if (history.state?.ajustes) history.back(); else { aba = 'inicio'; desenhar(true); } },
+  ...ACOES_CARDS,
+  ...ACOES_HOJE,
+  desfazer: () => { const f = desfazer; desfazer = null; f?.(); avisar('Desfeito.'); },
+  aula: (d) => abrirAula(d.n),
+  ajustes: () => { abaAntes = aba; aba = 'ajustes'; history.pushState({ ajustes: 1 }, ''); desenhar(true); },
+  voltar: () => { if (history.state?.ajustes) history.back(); else { aba = abaAntes; desenhar(true, true); } },
   'frase-solta': (d, b) => tocarBotao(b, () => { liberarSom(); return tocarFrase('nihao'); }),
   tema: (d) => { if (d.v) localStorage.setItem('dario-mandarim-tema', d.v); else localStorage.removeItem('dario-mandarim-tema'); aplicarTema(); desenhar(); },
   'sync-agora': () => sincronizar(),
@@ -108,7 +99,8 @@ const ACOES = {
 };
 document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-a]'); if (b && !b.disabled) ACOES[b.dataset.a]?.(b.dataset, b); });
 document.addEventListener('change', (ev) => { const c = ev.target; if (c.id === 'arquivo') { const f = c.files[0]; c.value = ''; if (f) importar(f); } });
-addEventListener('popstate', () => { if (A) fecharAula(); else { aba = 'inicio'; desenhar(true); } });
+document.addEventListener('input', (ev) => { if (ev.target.dataset.c === 'busca') { buscaCards = ev.target.value; $('#achados').innerHTML = resultadoBusca(); } });
+addEventListener('popstate', () => { if (A) fecharAula(); else if (aba === 'ajustes') { aba = abaAntes; desenhar(true, true); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pararSom(); else if (!A && !$('#dialogo').open && !ocupado()) desenhar(); });
 
 /* ---------- Versão nova do app (os dados não são tocados) ---------- */

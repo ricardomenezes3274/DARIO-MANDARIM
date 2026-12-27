@@ -180,6 +180,7 @@ async function rodadaSync() {
   if (!conta) return;
   const uid = conta.uid, token = await tokenValido();
   let n = marcarMudancas();
+  if (n.versao !== self.VERSAO) { n.cursor = null; n.versao = self.VERSAO; guardarNotas(n); } // versão nova do app: relê tudo, porque a antiga pulava o que não conhecia
   const veio = await baixar(uid, token, n.cursor);
   if (lerConta()?.uid !== uid) return; // saiu da conta no meio do caminho
   if (veio.docs.some((r) => r.k !== 'comum') && ocupado()) { mostrarEstado('Tem novidade. Entra quando tu terminar aqui.'); agendarSync(3000); return; }

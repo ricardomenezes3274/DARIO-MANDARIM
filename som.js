@@ -36,7 +36,7 @@ async function prepararSons() {
       CRU[nome] = Int16Array.from(x, (v, i) => v * (0.85 / pico) * Math.min(1, i / borda, (x.length - 1 - i) / borda) * 32767); // mesmo volume, sem estalo
     } catch (e) { /* tocarGravacao avisa se fizer falta */ }
   }));
-  if (CRU.bu4) CRU.bu0 = CRU.bu4.slice(0, Math.floor(0.16 * TAXA)).map((v, i, l) => v * 0.45 * Math.min(1, (l.length - i) / 900)); // bu sem tom: curto e fraco
+  for (const [fraca, forte, dur] of [['bu0', 'bu4', 0.16], ['qi0', 'qi4', 0.26]]) if (CRU[forte]) CRU[fraca] = CRU[forte].slice(0, Math.floor(dur * TAXA)).map((v, i, l) => v * 0.45 * Math.min(1, (l.length - i) / 900)); // sem tom: curta e fraca
 }
 // "wo3+shi4+_+ma0": junta gravações; _ é uma pausa
 function pegarSom(nome) {
@@ -46,7 +46,8 @@ function pegarSom(nome) {
 }
 // As gravações que formam uma frase, já com a troca de tom de dois 3º seguidos (o primeiro sobe)
 function gravacoesDe(w) {
-  const l = [];
+  const l = [], inteira = w.map((x) => x.k).join('');
+  if (GRAVACOES[inteira]) return inteira;
   for (const x of w) {
     if (x.k === '…') return 'ni3+hao3+yao4+shen2me0+ka1fei1+shi4+duo1shao0+xi3huan0+ma0+ni3+yao4+shui3'; // a fala rápida de propósito
     if (x.nome) l.push(x.k === 'lin' ? 'lin2' : '_');
@@ -56,7 +57,8 @@ function gravacoesDe(w) {
   }
   while (l.at(-1) === '_') l.pop();
   return l.map((k, i) => (/^[a-z]+3$/.test(k) && /^[a-z]+3/.test(l[i + 1] || '') && GRAVACOES[k.replace('3', '2')] ? k.replace('3', '2') : k)).join('+');
-}let sonsCarregados = false;
+}
+let sonsCarregados = false;
 const sonsProntos = prepararSons().catch(() => {}).finally(() => { sonsCarregados = true; });
 
 function pararSom() {
@@ -99,8 +101,8 @@ if (temFala) { acharVoz(); speechSynthesis.addEventListener?.('voiceschanged', a
 const estadoVoz = () => (!temFala ? 'falta' : vozChinesa ? 'ok' : vozes.length || vozFalhou ? 'falta' : 'talvez');
 
 function tocarFrase(id, devagar = false, aoTocar) {
-  const f = ITENS[id], tamanho = Math.max(2, f.h.length) * 0.32;
-  const gravada = () => tocarGravacao(gravacoesDe(f.w), { ritmo: f.rapida ? 1.9 : devagar ? 0.65 : 1, aoTocar });
+  const f = item(id), tamanho = Math.max(2, f.h.length) * 0.32;
+  const gravada = () => (f.meu && sonsCarregados && !pegarSom(gravacoesDe(f.w)) ? (avisar('Para ouvir teus cards, baixa a voz chinesa nos Ajustes.'), Promise.resolve(true)) : tocarGravacao(gravacoesDe(f.w), { ritmo: f.rapida ? 1.9 : devagar ? 0.65 : 1, aoTocar }));
   if (estadoVoz() === 'falta' || vozFalhou) return gravada(); // sem voz: a gravação de gente; o aviso fica na tela
   const falando = speechSynthesis.speaking || speechSynthesis.pending;
   pararSom();
@@ -126,6 +128,22 @@ function tocarFrase(id, devagar = false, aoTocar) {
     guarda = setTimeout(socorro, 3000);
     // logo depois de um cancelamento, alguns aparelhos engolem a fala seguinte
     if (falando) setTimeout(() => { if (vez === vezSom) speechSynthesis.speak(u); }, 80); else speechSynthesis.speak(u);
+  });
+}
+
+// O português do "Troca a peça". Sem voz em português, o texto na tela basta.
+function falarPt(txt) {
+  const v = vozes.find((x) => /^pt[-_]br/i.test(x.lang)) || vozes.find((x) => /^pt/i.test(x.lang));
+  if (!temFala || !v) return Promise.resolve(true);
+  const falando = speechSynthesis.speaking || speechSynthesis.pending;
+  pararSom();
+  const vez = vezSom;
+  return new Promise((ok) => {
+    const acabar = (r) => { clearTimeout(guarda); if (fimAtual === acabar) fimAtual = null; ok(r); }, guarda = setTimeout(() => acabar(true), 6000);
+    fimAtual = acabar;
+    const u = new SpeechSynthesisUtterance(txt);
+    falaViva = u; u.lang = v.lang; u.voice = v; u.onend = u.onerror = () => { if (vez === vezSom) acabar(true); };
+    setTimeout(() => { if (vez === vezSom) speechSynthesis.speak(u); }, falando ? 80 : 0);
   });
 }
 
